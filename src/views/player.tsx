@@ -1,3 +1,4 @@
+import { pushBpBack } from "@/views/big-picture/bp-back";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { SportsDockControls } from "./sports/dock-controls";
 import { useDockDrag, type DockSpot } from "./sports/use-dock-drag";
@@ -735,29 +736,44 @@ function NativePlayerView({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [src.pipDocked, proPip, engine, bridgeRef, closePlayer]);
+  // The remote's Back while the player is on screen: it closes the channel list, Up Next or the
+  // stream switcher before the player itself. False when the player isn't what Back is for.
+  const playerBackRef = useRef<() => boolean>(() => false);
+  const pipDockedRef = useRef(src.pipDocked);
+  pipDockedRef.current = src.pipDocked;
+  playerBackRef.current = () => {
+    // In the hero, Back belongs to the page being browsed.
+    if (heroDockedRef.current) return false;
+    if (liveOverlayOpenRef.current) {
+      liveOverlaySetOpenRef.current(false);
+      return true;
+    }
+    if (episodePanelOpen) {
+      setEpisodePanelOpen(false);
+      return true;
+    }
+    if (switcherOpenRef.current) {
+      setSwitcherOpen(false);
+      return true;
+    }
+    void backFromPlayer();
+    return true;
+  };
   useEffect(() => {
     const onLocalBack = (e: Event) => {
-      // In the hero, Back belongs to the page being browsed.
-      if (heroDockedRef.current) return;
-      e.preventDefault();
-      // The TV remote's Back closes the channel list or stream switcher before the player.
-      if (liveOverlayOpenRef.current) {
-        liveOverlaySetOpenRef.current(false);
-        return;
-      }
-      if (episodePanelOpen) {
-        setEpisodePanelOpen(false);
-        return;
-      }
-      if (switcherOpenRef.current) {
-        setSwitcherOpen(false);
-        return;
-      }
-      void backFromPlayer();
+      if (playerBackRef.current()) e.preventDefault();
     };
     window.addEventListener("harbor:local-back", onLocalBack);
     return () => window.removeEventListener("harbor:local-back", onLocalBack);
-  }, [backFromPlayer, episodePanelOpen, setSwitcherOpen]);
+  }, []);
+  // Big Picture sends the remote's Back down its own chain (bp-back), which never reached the
+  // player: with the video under the page, Up Next and the stream switcher couldn't be closed.
+  // Registered while playback is open, so it runs before the shell and after any dialog on top.
+  useEffect(() => {
+    if (!bigPictureActive) return;
+    // A video moved to its own picture-in-picture window leaves Back to the page.
+    return pushBpBack(() => !pipDockedRef.current && playerBackRef.current());
+  }, [bigPictureActive]);
 
   const playerDocked = src.pipDocked || heroDocked;
   useKeyboardNavigation({
