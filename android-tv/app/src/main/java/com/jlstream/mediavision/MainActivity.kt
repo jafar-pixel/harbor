@@ -189,6 +189,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** What the page asked the TV player to do: the crash report's trail, and `adb logcat -s JLPage`. */
+    private fun noteCall(step: String) {
+        Log.i("JLPage", "page -> player: ${step.take(40)}")
+        PageTrail.noteCall(step)
+    }
+
     private fun isAppUrl(url: String?): Boolean {
         val host = Uri.parse(url ?: return false).host ?: return false
         return host == appHost || host in APP_HOSTS
@@ -196,7 +202,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun dispatchPlayerEvent(detail: JSONObject) {
         if (!isAppUrl(web.url)) return
-        detail.optString("type").takeIf { it.isNotEmpty() && it != "position" }?.let { PageTrail.noteCall("→ $it") }
+        detail.optString("type").takeIf { it.isNotEmpty() && it != "position" }?.let { noteCall("→ $it") }
         web.evaluateJavascript("window.dispatchEvent(new CustomEvent('jl-native-player', {detail: $detail}))", null)
     }
 
@@ -512,7 +518,7 @@ class MainActivity : AppCompatActivity() {
             val uri = Uri.parse(url)
             if ((uri.scheme != "https" && uri.scheme != "http") || uri.host.isNullOrEmpty()) return false
             val headers = parseHeaders(headersJson)
-            PageTrail.noteCall("play")
+            noteCall("play")
             onMain { nativePlayer.play(url, headers, title.orEmpty(), startMs) }
             return true
         }
@@ -529,7 +535,7 @@ class MainActivity : AppCompatActivity() {
                 "hidden" -> NativePlayer.Mode.HIDDEN
                 else -> return
             }
-            PageTrail.noteCall("setMode $mode")
+            noteCall("setMode $mode")
             onMain { nativePlayer.setMode(next) }
         }
 
@@ -541,7 +547,7 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setOptions(json: String?) {
             val options = NativePlayer.Options.parse(json) ?: return
-            PageTrail.noteCall("setOptions")
+            noteCall("setOptions")
             onMain { nativePlayer.options = options }
         }
 
@@ -576,7 +582,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun stop() {
-            PageTrail.noteCall("stop")
+            noteCall("stop")
             onMain { nativePlayer.stop() }
         }
 
