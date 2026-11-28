@@ -95,7 +95,10 @@ test("026 profile document CAS retries preserve simultaneous independent edits a
 
 test("026 profile apply preserves newer local edits, configured URLs and rolls back partial storage writes", () => {
   const document = loadSource("lib/jl/account/document-sync.ts");
-  const data = loadSource("lib/jl/account/profile-data.ts", { "./document-sync.ts": document });
+  const data = loadSource("lib/jl/account/profile-data.ts", {
+    "./document-sync.ts": document,
+    "./keys.ts": loadSource("lib/jl/account/keys.ts"),
+  });
   const addon =
     '[{"id":"same-addon","transportUrl":"https://fixture.invalid/config-secret/manifest.json"}]';
   const storage = memoryStorage({
@@ -170,7 +173,10 @@ test("026 refresh completion after sign-out cannot revive a previous session", a
 
 test("026 addon selections preserve differently enabled configurations sharing a manifest ID", () => {
   const document = loadSource("lib/jl/account/document-sync.ts");
-  const data = loadSource("lib/jl/account/profile-data.ts", { "./document-sync.ts": document });
+  const data = loadSource("lib/jl/account/profile-data.ts", {
+    "./document-sync.ts": document,
+    "./keys.ts": loadSource("lib/jl/account/keys.ts"),
+  });
   const first = "https://fixture.invalid/ConfigA/manifest.json?key=exampleA";
   const second = "https://fixture.invalid/ConfigB/manifest.json?key=exampleB";
   const configured = JSON.stringify([

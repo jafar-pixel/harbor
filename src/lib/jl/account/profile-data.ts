@@ -1,3 +1,4 @@
+import { hashValue } from "./keys.ts";
 import { sameValue, type SyncValues } from "./document-sync.ts";
 
 export const PROFILE_PREFERENCES = [
@@ -205,6 +206,16 @@ export function readProfileData(
         };
       }
     }
+  // Each installed copy too, so an addon installed more than once (one per debrid service, say)
+  // is turned on and off everywhere: by name the copies are indistinguishable.
+  if (Array.isArray(installed))
+    for (const addon of installed) {
+      const key = addonCopyKey(addon);
+      if (key)
+        result[key] = {
+          enabled: !Array.isArray(disabled) || !disabled.includes(addon.transportUrl),
+        };
+    }
   return result;
 }
 
@@ -303,14 +314,18 @@ export function applyProfileData(
         addonCounts.set(addon.id, (addonCounts.get(addon.id) ?? 0) + 1);
   if (Array.isArray(installed))
     for (const addon of installed) {
-      if (
-        !record(addon) ||
-        typeof addon.id !== "string" ||
-        addonCounts.get(addon.id) !== 1 ||
-        typeof addon.transportUrl !== "string"
-      )
+      if (!record(addon) || typeof addon.id !== "string" || typeof addon.transportUrl !== "string")
         continue;
-      const selection = applicable[`addon:${addon.id}`];
+      // This copy's own switch, or the switch by name that app versions before it sync for an
+      // addon installed once: whichever changed since the last sync, so either kind of device
+      // turning it off is heard.
+      const copy = addonCopyKey(addon);
+      const byName = addonCounts.get(addon.id) === 1 ? `addon:${addon.id}` : null;
+      const copySel = copy ? applicable[copy] : undefined;
+      const nameSel = byName ? applicable[byName] : undefined;
+      const copyChanged = copy != null && !sameValue(copySel, expected[copy]);
+      const nameChanged = byName != null && !sameValue(nameSel, expected[byName]);
+      const selection = copyChanged ? copySel : nameChanged ? nameSel : (copySel ?? nameSel);
       if (record(selection)) {
         if (selection.enabled) nextDisabled.delete(addon.transportUrl);
         else nextDisabled.add(addon.transportUrl);
@@ -332,4 +347,16 @@ export function applyProfileData(
       .filter(([key]) => key.startsWith("settings:"))
       .map(([key, v]) => [key.slice(9), v]),
   );
+}
+
+/**
+ * One installed copy of an addon: its id and a short hash of its transport URL. The URL itself
+ * never leaves the device (configured URLs carry debrid keys); the same copy installed on two
+ * devices hashes the same.
+ */
+export function addonCopyKey(addon: unknown): string | null {
+  if (!record(addon) || typeof addon.id !== "string" || typeof addon.transportUrl !== "string")
+    return null;
+  if (!/^[\w.-]{1,120}$/.test(addon.id)) return null;
+  return `addon:${addon.id}--u${hashValue(addon.transportUrl).replace(":", "x")}`;
 }
