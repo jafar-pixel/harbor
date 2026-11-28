@@ -211,9 +211,24 @@ class NativePlayer(
     private var toast: Toast? = null
 
     private val handler = Handler(Looper.getMainLooper())
+
+    /** When the current stream was asked for, for the start-up timings in the log (JLPlayer). */
+    private var startedAt = 0L
+    private fun since() = android.os.SystemClock.elapsedRealtime() - startedAt
+
+    /** One start-up step in `adb logcat -s JLPlayer`, with the time since the stream was asked for. */
+    private fun trace(step: String) {
+        val p = player
+        val ahead = if (p != null) (p.bufferedPosition - p.currentPosition).coerceAtLeast(0) else 0
+        Log.i("JLPlayer", "+${since()} ms $step (buffered ahead ${ahead} ms, mode $mode)")
+    }
+
     private val positionTick = object : Runnable {
         override fun run() {
-            if (player?.isPlaying == true) send("position")
+            val p = player
+            if (p?.isPlaying == true) send("position")
+            // While waiting on data, whether any is arriving: buffered-ahead grows when it is.
+            else if (p != null && p.playbackState == Player.STATE_BUFFERING) trace("still buffering")
             handler.postDelayed(this, 1000)
         }
     }
@@ -489,6 +504,8 @@ class NativePlayer(
     }
 
     fun play(url: String, headers: Map<String, String>, title: String, startMs: Long) {
+        startedAt = android.os.SystemClock.elapsedRealtime()
+        Log.i("JLPlayer", "Play from ${Uri.parse(url).host} at ${startMs / 1000} s")
         // A small TV handing over to full screen asks for the stream it is already playing.
         // Reconnecting would drop the picture, and many IPTV accounts allow one connection, so
         // the new one was often refused and the viewer had to press Watch again.
@@ -540,7 +557,10 @@ class NativePlayer(
             .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(activity))
             .setRenderersFactory(renderersFactory())
             .setTrackSelector(trackSelector())
-            .setHandleAudioBecomingNoisy(true)
+            // Not on a TV: switching the display to the video's frame rate briefly drops the HDMI
+            // audio output, which Android reports as "becoming noisy" (meant for unplugged
+            // headphones), and the video paused itself right after loading.
+            .setHandleAudioBecomingNoisy(false)
             // The skips the desktop player and the remote's left and right use.
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
@@ -648,6 +668,7 @@ class NativePlayer(
         if (savedDisplayModeId == null) savedDisplayModeId = attrs.preferredDisplayModeId
         attrs.preferredDisplayModeId = target.modeId
         activity.window.attributes = attrs
+        trace("display ${target.physicalWidth}x${target.physicalHeight} ${target.refreshRate} Hz")
     }
 
     /** Puts the display back the way it was before [matchDisplayMode]. */
@@ -687,6 +708,7 @@ class NativePlayer(
     }
 
     fun setMode(next: Mode) {
+        if (next != mode && player != null) Log.i("JLPlayer", "+${since()} ms mode $mode -> $next")
         mode = next
         applyMode()
     }
@@ -800,10 +822,19 @@ class NativePlayer(
         audioTracksJson = "[]"
     }
 
-    /** Back in full screen: return to the hero area when the page has one, otherwise stop. */
+    /**
+     * Back in full screen: return to the hero area when the page has one. Otherwise the video keeps
+     * playing out of sight for a moment, so the page can take it into a window of its own (Pro's
+     * picture in picture places it with setRect and setMode "hero"); unclaimed, it stops.
+     */
     fun exitFull() {
         send("exit-full")
-        if (heroRect != null) setMode(Mode.HERO) else stop()
+        if (heroRect != null) {
+            setMode(Mode.HERO)
+            return
+        }
+        setMode(Mode.HIDDEN)
+        handler.postDelayed({ if (mode == Mode.HIDDEN && player != null) stop() }, BACK_CLAIM_MS)
     }
 
     /**
@@ -895,7 +926,7 @@ class NativePlayer(
     private class MenuEntry(val label: String, val action: () -> Unit)
 
     /**
-     * The full-screen "Audio & options" list: English dub, each audio track, the embedded subtitle
+     * The full-screen "Audio & options" list: the stream sources, English dub, each audio track, the embedded subtitle
      * tracks, and a way out to the page's own controls. Back closes it.
      */
     private fun openMenu() {
@@ -905,6 +936,11 @@ class NativePlayer(
         val audio = trackRows(p.currentTracks, C.TRACK_TYPE_AUDIO)
         val text = trackRows(p.currentTracks, C.TRACK_TYPE_TEXT)
         val entries = ArrayList<MenuEntry>()
+        // The sources for what's playing (the same list as the bar's "Change stream"), first so the
+        // remote's menu button reaches them in one press.
+        if (options.controls?.contains("pick-another") == true) {
+            entries += MenuEntry(checked(false, "Change stream (sources)")) { openPanel() }
+        }
         entries += MenuEntry(checked(audio.any { it.selected && isEnglish(it.format) }, "English dub")) { englishDub() }
         audio.forEachIndexed { i, row ->
             val name = listOfNotNull(trackName(row.format, "Track ${i + 1}"), channelsName(row.format.channelCount))
@@ -1173,6 +1209,14 @@ private fun speedName(speed: Float): String =
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
+            trace(
+                when (state) {
+                    Player.STATE_BUFFERING -> "buffering"
+                    Player.STATE_READY -> "ready"
+                    Player.STATE_ENDED -> "ended"
+                    else -> "idle"
+                },
+            )
             when (state) {
                 Player.STATE_BUFFERING -> send("buffering")
                 Player.STATE_READY -> if (!readySent) { readySent = true; send("ready") }
@@ -1183,6 +1227,7 @@ private fun speedName(speed: Float): String =
         // The video's size and frame rate are known by its first decoded frame.
         override fun onRenderedFirstFrame() {
             renderedFrame = true
+            trace("first frame")
             // The format is certainly known now; the page asks canShowUnderPage on this event.
             refreshUnderPage()
             send("first-frame")
@@ -1190,7 +1235,20 @@ private fun speedName(speed: Float): String =
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             refreshUnderPage()
+            trace("video ${videoSize.width}x${videoSize.height}")
             if (videoSize.width > 0 && videoSize.height > 0) matchDisplayMode()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val why = when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "request"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus lost"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "audio output changed"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of item"
+                else -> "reason $reason"
+            }
+            trace(if (playWhenReady) "play ($why)" else "pause ($why)")
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -1389,6 +1447,8 @@ private fun speedName(speed: Float): String =
         }
 
         private const val MAX_BUFFER_BYTES = 256 * 1024 * 1024
+        /** How long a video left with Back waits for the page to take it before it stops. */
+        private const val BACK_CLAIM_MS = 1_500L
         /**
          * The cap on TVs with under 4 GB of RAM (a Shield has 3 GB). With a 256 MB buffer, the
          * app's page and the TV's own services, a Shield ran out of memory during a movie and
