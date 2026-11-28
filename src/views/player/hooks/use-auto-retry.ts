@@ -1,3 +1,4 @@
+import { noteFailedSource, sourceTitleKey } from "@/lib/player/failed-sources";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { PlayerBridge, PlayerSnapshot } from "@/lib/player/bridge";
 import {
@@ -228,6 +229,8 @@ export function useAutoRetry(params: {
         return;
       }
       autoRetriedRef.current = true;
+      // So failover passes over this link, and its server once two of its links have failed.
+      noteFailedSource(sourceTitleKey(src.meta.id, src.episode), src.url);
       const nextAttempt = currentAttempt + 1;
       console.warn(`[player] ${reason} — retrying with candidate #${nextAttempt}`);
       if (bridgeRef.current) {
