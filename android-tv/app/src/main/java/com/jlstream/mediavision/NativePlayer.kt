@@ -211,9 +211,24 @@ class NativePlayer(
     private var toast: Toast? = null
 
     private val handler = Handler(Looper.getMainLooper())
+
+    /** When the current stream was asked for, for the start-up timings in the log (JLPlayer). */
+    private var startedAt = 0L
+    private fun since() = android.os.SystemClock.elapsedRealtime() - startedAt
+
+    /** One start-up step in `adb logcat -s JLPlayer`, with the time since the stream was asked for. */
+    private fun trace(step: String) {
+        val p = player
+        val ahead = if (p != null) (p.bufferedPosition - p.currentPosition).coerceAtLeast(0) else 0
+        Log.i("JLPlayer", "+${since()} ms $step (buffered ahead ${ahead} ms, mode $mode)")
+    }
+
     private val positionTick = object : Runnable {
         override fun run() {
-            if (player?.isPlaying == true) send("position")
+            val p = player
+            if (p?.isPlaying == true) send("position")
+            // While waiting on data, whether any is arriving: buffered-ahead grows when it is.
+            else if (p != null && p.playbackState == Player.STATE_BUFFERING) trace("still buffering")
             handler.postDelayed(this, 1000)
         }
     }
@@ -489,6 +504,8 @@ class NativePlayer(
     }
 
     fun play(url: String, headers: Map<String, String>, title: String, startMs: Long) {
+        startedAt = android.os.SystemClock.elapsedRealtime()
+        Log.i("JLPlayer", "Play from ${Uri.parse(url).host} at ${startMs / 1000} s")
         // A small TV handing over to full screen asks for the stream it is already playing.
         // Reconnecting would drop the picture, and many IPTV accounts allow one connection, so
         // the new one was often refused and the viewer had to press Watch again.
@@ -648,6 +665,7 @@ class NativePlayer(
         if (savedDisplayModeId == null) savedDisplayModeId = attrs.preferredDisplayModeId
         attrs.preferredDisplayModeId = target.modeId
         activity.window.attributes = attrs
+        trace("display ${target.physicalWidth}x${target.physicalHeight} ${target.refreshRate} Hz")
     }
 
     /** Puts the display back the way it was before [matchDisplayMode]. */
@@ -687,6 +705,7 @@ class NativePlayer(
     }
 
     fun setMode(next: Mode) {
+        if (next != mode && player != null) Log.i("JLPlayer", "+${since()} ms mode $mode -> $next")
         mode = next
         applyMode()
     }
@@ -1187,6 +1206,14 @@ private fun speedName(speed: Float): String =
 
     private val listener = object : Player.Listener {
         override fun onPlaybackStateChanged(state: Int) {
+            trace(
+                when (state) {
+                    Player.STATE_BUFFERING -> "buffering"
+                    Player.STATE_READY -> "ready"
+                    Player.STATE_ENDED -> "ended"
+                    else -> "idle"
+                },
+            )
             when (state) {
                 Player.STATE_BUFFERING -> send("buffering")
                 Player.STATE_READY -> if (!readySent) { readySent = true; send("ready") }
@@ -1197,6 +1224,7 @@ private fun speedName(speed: Float): String =
         // The video's size and frame rate are known by its first decoded frame.
         override fun onRenderedFirstFrame() {
             renderedFrame = true
+            trace("first frame")
             // The format is certainly known now; the page asks canShowUnderPage on this event.
             refreshUnderPage()
             send("first-frame")
@@ -1204,6 +1232,7 @@ private fun speedName(speed: Float): String =
 
         override fun onVideoSizeChanged(videoSize: VideoSize) {
             refreshUnderPage()
+            trace("video ${videoSize.width}x${videoSize.height}")
             if (videoSize.width > 0 && videoSize.height > 0) matchDisplayMode()
         }
 
