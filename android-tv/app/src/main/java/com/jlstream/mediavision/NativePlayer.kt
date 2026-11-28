@@ -895,7 +895,7 @@ class NativePlayer(
     private class MenuEntry(val label: String, val action: () -> Unit)
 
     /**
-     * The full-screen "Audio & options" list: English dub, each audio track, the embedded subtitle
+     * The full-screen "Audio & options" list: the stream sources, English dub, each audio track, the embedded subtitle
      * tracks, and a way out to the page's own controls. Back closes it.
      */
     private fun openMenu() {
@@ -905,6 +905,11 @@ class NativePlayer(
         val audio = trackRows(p.currentTracks, C.TRACK_TYPE_AUDIO)
         val text = trackRows(p.currentTracks, C.TRACK_TYPE_TEXT)
         val entries = ArrayList<MenuEntry>()
+        // The sources for what's playing (the same list as the bar's "Change stream"), first so the
+        // remote's menu button reaches them in one press.
+        if (options.controls?.contains("pick-another") == true) {
+            entries += MenuEntry(checked(false, "Change stream (sources)")) { openPanel() }
+        }
         entries += MenuEntry(checked(audio.any { it.selected && isEnglish(it.format) }, "English dub")) { englishDub() }
         audio.forEachIndexed { i, row ->
             val name = listOfNotNull(trackName(row.format, "Track ${i + 1}"), channelsName(row.format.channelCount))
