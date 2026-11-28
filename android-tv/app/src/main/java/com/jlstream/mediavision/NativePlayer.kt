@@ -800,10 +800,19 @@ class NativePlayer(
         audioTracksJson = "[]"
     }
 
-    /** Back in full screen: return to the hero area when the page has one, otherwise stop. */
+    /**
+     * Back in full screen: return to the hero area when the page has one. Otherwise the video keeps
+     * playing out of sight for a moment, so the page can take it into a window of its own (Pro's
+     * picture in picture places it with setRect and setMode "hero"); unclaimed, it stops.
+     */
     fun exitFull() {
         send("exit-full")
-        if (heroRect != null) setMode(Mode.HERO) else stop()
+        if (heroRect != null) {
+            setMode(Mode.HERO)
+            return
+        }
+        setMode(Mode.HIDDEN)
+        handler.postDelayed({ if (mode == Mode.HIDDEN && player != null) stop() }, BACK_CLAIM_MS)
     }
 
     /**
@@ -1394,6 +1403,8 @@ private fun speedName(speed: Float): String =
         }
 
         private const val MAX_BUFFER_BYTES = 256 * 1024 * 1024
+        /** How long a video left with Back waits for the page to take it before it stops. */
+        private const val BACK_CLAIM_MS = 1_500L
         /**
          * The cap on TVs with under 4 GB of RAM (a Shield has 3 GB). With a 256 MB buffer, the
          * app's page and the TV's own services, a Shield ran out of memory during a movie and
