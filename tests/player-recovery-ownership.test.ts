@@ -49,6 +49,7 @@ function recoveryHarness() {
     resolveViaDebrids: (...args: any[]) => { const job = deferred(); debridRequests.push({ args, job }); return job.promise; },
     probeStremioServer: () => { const job = deferred(); probes.push(job); return job.promise; },
     buildTranscodedUrl: (url: string) => `transcode:${url}`,
+    noteFailedSource() {}, sourceTitleKey: (id: string) => id,
     BLACK_SCREEN_GRACE_MS: 15000, MAX_AUTORETRY_ATTEMPTS: 4, NEVER_STARTED_CEILING_MS: 75000,
     ROOM_STALL_MS: 15000, SLOW_LOAD_MS: 10000, STUCK_AUTORETRY_MS: 20000, GENUINE_FAILURE_WINDOW_MS: 30000,
   };

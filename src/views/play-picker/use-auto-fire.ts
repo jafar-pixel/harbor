@@ -1,3 +1,4 @@
+import { nextLiveIndex } from "@/lib/player/failed-sources";
 import { useEffect, useRef, useState } from "react";
 import type { ScoredStream } from "@/lib/streams/types";
 import type { SourceDescriptor } from "@/lib/together/protocol";
@@ -20,6 +21,8 @@ export function useAutoFire(args: {
   autoActive: boolean;
   rememberedHandledFirst?: boolean;
   attempt?: number;
+  /** sourceTitleKey of what is being picked: failover skips the sources that failed for it. */
+  titleKey?: string;
   autoCandidates: ScoredStream[];
   resolving: unknown;
   autoAttemptIdx: number;
@@ -48,6 +51,7 @@ export function useAutoFire(args: {
     autoActive,
     rememberedHandledFirst,
     attempt,
+    titleKey,
     autoCandidates,
     resolving,
     autoAttemptIdx,
@@ -236,7 +240,8 @@ export function useAutoFire(args: {
     }
     if (autoCandidates.length === 0) return;
     if (resolving) return;
-    const idx = Math.min((attempt ?? 0) + autoAttemptIdx, autoCandidates.length - 1);
+    const base = Math.min((attempt ?? 0) + autoAttemptIdx, autoCandidates.length - 1);
+    const idx = titleKey ? nextLiveIndex(titleKey, autoCandidates, base) : base;
     const pick = autoCandidates[idx];
     if (!pick) return;
     const pickInstant = isCached(pick) || !!pick.url || (p2pAutoConsent && engineP2pEligible(pick));
@@ -252,6 +257,7 @@ export function useAutoFire(args: {
     autoActive,
     rememberedHandledFirst,
     attempt,
+    titleKey,
     autoCandidates,
     resolving,
     autoAttemptIdx,

@@ -490,16 +490,17 @@ class NativePlayer(
     }
 
     /**
-     * Which server a failed stream came from, in adb logcat (tag "JLPlayer"): the host and the
-     * first path segment only. Debrid and add-on links carry the viewer's key further down the
-     * path, so nothing past the first segment is ever logged.
+     * Which server a failed stream came from, in adb logcat (tag "JLPlayer"): the host only.
+     * Debrid and add-on links carry the viewer's keys in their path, so no path is ever logged.
      */
     private fun logSourceError(error: PlaybackException) {
         var cause: Throwable? = error
         while (cause != null && cause !is HttpDataSource.InvalidResponseCodeException) cause = cause.cause
         val http = cause as? HttpDataSource.InvalidResponseCodeException
         val uri = http?.dataSpec?.uri ?: currentUrl?.let { runCatching { Uri.parse(it) }.getOrNull() }
-        val where = uri?.let { "${it.host}/${it.pathSegments.firstOrNull() ?: ""}" } ?: "unknown"
+        // The host only: addons put the viewer's whole configuration, debrid API keys included,
+        // in the first path segment.
+        val where = uri?.host ?: "unknown"
         Log.w("JLPlayer", "Stream failed: ${http?.responseCode ?: error.errorCodeName} from $where")
     }
 

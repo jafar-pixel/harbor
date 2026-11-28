@@ -1,3 +1,4 @@
+import { sourceTitleKey } from "@/lib/player/failed-sources";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
@@ -703,6 +704,7 @@ export function PlayPicker({
     autoActive,
     rememberedHandledFirst: rememberedHandledFirst && autoAttemptIdx === 0,
     attempt,
+    titleKey: sourceTitleKey(meta.id, episode),
     autoCandidates,
     resolving,
     autoAttemptIdx,
