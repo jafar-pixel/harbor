@@ -280,6 +280,9 @@ function BpTenFoot(props: BpTenFootProps) {
         src={src}
         snap={snap}
         forceShow={props.loaderForceShow}
+        // The resume prompt is a panel under this overlay: while it waits for an answer the
+        // video is paused on purpose, and covering it left playback paused for good.
+        yieldTo={resuming}
         failed={props.sourceFailed && !props.isLocalSrc}
         engineStats={props.engineStats}
         onCancel={props.onCancelLoad}

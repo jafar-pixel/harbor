@@ -94,8 +94,12 @@ export function useBridgeLoad(params: {
         imdbId: src.imdbId ?? null,
         imdbVerified: src.imdbIdVerified === true,
       };
+      // The viewer pressed Resume: the saved position is wanted whatever the resume settings.
+      const choseResume = src.resume === true;
       const shouldResolveResume =
-        !isLive && !src.startFromZero && (resumePlaybackRef.current || resumePromptRef.current);
+        !isLive &&
+        !src.startFromZero &&
+        (choseResume || resumePlaybackRef.current || resumePromptRef.current);
       const resumePromise = !shouldResolveResume
         ? Promise.resolve({ ms: 0, fromRemote: false, finished: false })
         : resolveStartMs({
@@ -125,12 +129,17 @@ export function useBridgeLoad(params: {
       const startSec =
         isLive || src.startFromZero
           ? 0
-          : (hasExplicitStart ? startMs : !resumePlaybackRef.current || finishedNearEnd ? 0 : startMs) /
-            1000;
+          : (hasExplicitStart
+              ? startMs
+              : finishedNearEnd || (!choseResume && !resumePlaybackRef.current)
+                ? 0
+                : startMs) / 1000;
       const guestInRoom = inRoomRef.current && !isHostRef.current;
       const eligibleForPrompt =
         isFirstLoad &&
         !isAutoRetry &&
+        // Already answered: pressing Resume is the choice the prompt would ask for.
+        !choseResume &&
         !isLive &&
         resumePromptRef.current &&
         startSec > RESUME_PROMPT_MIN_SEC &&

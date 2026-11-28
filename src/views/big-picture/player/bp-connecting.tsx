@@ -75,6 +75,7 @@ export function BpConnecting({
   onCancel,
   onRetry,
   onShowingChange,
+  yieldTo = false,
 }: {
   src: PlayerSrc;
   snap: PlayerSnapshot;
@@ -84,6 +85,8 @@ export function BpConnecting({
   onCancel: () => void;
   onRetry?: () => void;
   onShowingChange?: (showing: boolean) => void;
+  /** Steps aside for a prompt the viewer has to answer (resume or start over). */
+  yieldTo?: boolean;
 }) {
   const t = useBpT();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -110,8 +113,9 @@ export function BpConnecting({
   }
 
   const showing =
-    forceShow ||
-    (!everPlayedRef.current && !failed && snap.errorCode == null && snap.status !== "ended");
+    !yieldTo &&
+    (forceShow ||
+      (!everPlayedRef.current && !failed && snap.errorCode == null && snap.status !== "ended"));
   const done = !showing && snap.errorCode == null;
   const [mounted, setMounted] = useState(showing);
 
@@ -375,7 +379,10 @@ export function BpConnecting({
           )}
 
           {!terminal && (
-            <CustomArtwork role="loading" className="h-[clamp(64px,10vh,120px)] w-[clamp(64px,10vh,120px)]" />
+            <CustomArtwork
+              role="loading"
+              className="h-[clamp(64px,10vh,120px)] w-[clamp(64px,10vh,120px)]"
+            />
           )}
           {!terminal && (
             <BpP2pReadout

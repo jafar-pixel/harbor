@@ -164,10 +164,13 @@ class MainActivity : AppCompatActivity() {
                 if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                     PageTrail.noteError(message.message())
                 }
-                // The page's timing reports ("[sports-perf] ..."), into adb logcat under "JLPage" on
+                // The page's timing reports ("[sports-perf] ...") and player decisions ("[player] ..."),
+                // into adb logcat under "JLPage" on
                 // every Android TV; WebView's own console logging isn't there on all of them.
                 val text = message.message()
-                if (text.startsWith("[sports-perf]") || text.startsWith("[black-cinema]")) Log.i("JLPage", text)
+                if (text.startsWith("[sports-perf]") || text.startsWith("[black-cinema]") || text.startsWith("[player]")) {
+                    Log.i("JLPage", text.take(300))
+                }
                 return super.onConsoleMessage(message)
             }
         }
