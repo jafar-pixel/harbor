@@ -7,6 +7,7 @@ import {
   type SyncValues,
 } from "../src/lib/jl/account/document-sync.ts";
 import {
+  addonCopyKey,
   readProfileData,
   applyProfileData,
   validateProfileData,
@@ -370,4 +371,28 @@ test("sports favorites retain the old baseline on a partially failed push", asyn
     /offline/,
   );
   assert.equal(checkpoint, false);
+});
+
+test("each copy of an addon installed more than once turns on and off on every device", () => {
+  const addons = [
+    { id: "a", transportUrl: "https://a.test/rd=PRIVATE1/manifest.json" },
+    { id: "a", transportUrl: "https://a.test/pm=PRIVATE2/manifest.json" },
+  ];
+  // The device where the second copy was turned off.
+  const here = storage();
+  here.setItem("harbor.installed-addons.p", JSON.stringify(addons));
+  here.setItem("harbor.addons.disabled.p", JSON.stringify([addons[1].transportUrl]));
+  const sent = readProfileData(here, "p", {});
+  assert.equal(JSON.stringify(sent).includes("PRIVATE"), false);
+  assert.deepEqual(sent[addonCopyKey(addons[1])!], { enabled: false });
+  assert.deepEqual(sent[addonCopyKey(addons[0])!], { enabled: true });
+  assert.deepEqual(validateProfileData(sent), sent);
+  // Another device with the same two copies, both still on.
+  const there = storage();
+  there.setItem("harbor.installed-addons.p", JSON.stringify(addons));
+  const base = readProfileData(there, "p", {});
+  applyProfileData(there, "p", sent, base, {});
+  assert.deepEqual(JSON.parse(there.getItem("harbor.addons.disabled.p")!), [
+    addons[1].transportUrl,
+  ]);
 });
