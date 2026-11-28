@@ -557,7 +557,10 @@ class NativePlayer(
             .setBandwidthMeter(DefaultBandwidthMeter.getSingletonInstance(activity))
             .setRenderersFactory(renderersFactory())
             .setTrackSelector(trackSelector())
-            .setHandleAudioBecomingNoisy(true)
+            // Not on a TV: switching the display to the video's frame rate briefly drops the HDMI
+            // audio output, which Android reports as "becoming noisy" (meant for unplugged
+            // headphones), and the video paused itself right after loading.
+            .setHandleAudioBecomingNoisy(false)
             // The skips the desktop player and the remote's left and right use.
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
@@ -1234,6 +1237,18 @@ private fun speedName(speed: Float): String =
             refreshUnderPage()
             trace("video ${videoSize.width}x${videoSize.height}")
             if (videoSize.width > 0 && videoSize.height > 0) matchDisplayMode()
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            val why = when (reason) {
+                Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "request"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus lost"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "audio output changed"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
+                Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of item"
+                else -> "reason $reason"
+            }
+            trace(if (playWhenReady) "play ($why)" else "pause ($why)")
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
