@@ -1,3 +1,4 @@
+import { sourceTitleKey } from "@/lib/player/failed-sources";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ResolvingSelection } from "@/views/play-picker/use-pick-handler";
 import type { Meta } from "@/lib/cinemeta";
@@ -194,6 +195,9 @@ export function useBpStreamPlay(params: {
 
   useAutoFire({
     autoActive,
+    // Pro's retries come back here at the top of the list: this skips the links that already
+    // failed for the episode, and their server once two of its links have.
+    titleKey: sourceTitleKey(meta.id, episode),
     autoCandidates,
     resolving,
     autoAttemptIdx,
