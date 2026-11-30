@@ -1,6 +1,6 @@
 [package]
 name = "harbor"
-version = "0.9.143"
+version = "0.9.144"
 description = "JL Media Vision desktop media center"
 edition = "2021"
 

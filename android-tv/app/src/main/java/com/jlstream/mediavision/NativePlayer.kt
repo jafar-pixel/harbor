@@ -531,7 +531,9 @@ class NativePlayer(
         infoLine.text = options.info
         applyAccent()
         songButton.visibility = if (options.songIdEnabled) View.VISIBLE else View.GONE
-        var userAgent = Util.getUserAgent(activity, "JLMediaVisionTV")
+        // The Windows app's player (src-tauri/src/mpv.rs) introduces itself as VLC, and IPTV panels
+        // that only serve known players stalled this one after its first bytes on the same account.
+        var userAgent = DEFAULT_USER_AGENT
         val requestHeaders = HashMap<String, String>()
         for ((name, value) in headers) {
             // DefaultHttpDataSource writes its own User-Agent after the request headers, so a page
@@ -1448,6 +1450,8 @@ private fun speedName(speed: Float): String =
         }
 
         private const val MAX_BUFFER_BYTES = 256 * 1024 * 1024
+        /** The same User-Agent as the Windows app's player, when the page sends none. */
+        const val DEFAULT_USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20"
         /** How long a video left with Back waits for the page to take it before it stops. */
         private const val BACK_CLAIM_MS = 1_500L
         /**
