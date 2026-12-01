@@ -1,0 +1,42 @@
+{
+  "name": "jl-media-vision-apple",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start",
+    "start:tv": "EXPO_TV=1 expo start",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.cjs",
+    "bundle:check": "expo export --platform ios --output-dir .expo-export-check && rm -rf .expo-export-check",
+    "prebuild:ipad": "expo prebuild --platform ios --clean --no-install",
+    "prebuild:tv": "EXPO_TV=1 expo prebuild --platform ios --clean --no-install"
+  },
+  "dependencies": {
+    "@react-native-tvos/config-tv": "^0.1.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "expo": "58.1.0",
+    "expo-image": "~58.0.19",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-secure-store": "~58.0.3",
+    "expo-status-bar": "~58.0.5",
+    "expo-video": "~58.0.14",
+    "lucide-react-native": "^1.84.0",
+    "react": "19.3.0",
+    "react-native": "npm:react-native-tvos@0.88.1-0",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-url-polyfill": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~5.8.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native"
+      ]
+    }
+  }
+}

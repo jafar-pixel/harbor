@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "ipad": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "production",
+      "ios": { "resourceClass": "default" }
+    },
+    "appletv": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "environment": "production",
+      "env": { "EXPO_TV": "1" },
+      "ios": { "resourceClass": "default" }
+    }
+  },
+  "submit": {
+    "ipad": { "ios": {} },
+    "appletv": { "ios": {} }
+  }
+}

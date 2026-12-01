@@ -1,0 +1,15 @@
+node_modules/
+.expo/
+.expo-export-check/
+dist/
+ios/
+android/
+*.tsbuildinfo
+.env
+.env.local
+
+# Harbor's root .gitignore drops *.md and package-lock.json; the app keeps these three:
+# its README, the IPTVnator MIT notice (the licence requires it), and the lockfile EAS installs from.
+!README.md
+!THIRD_PARTY_NOTICES.md
+!package-lock.json
