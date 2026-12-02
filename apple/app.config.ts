@@ -62,8 +62,11 @@ const config: ExpoConfig = {
   // tsconfig "paths" exist for the type-check only (stand-ins for Harbor's web and desktop
   // modules); metro.config.js resolves Harbor's "@/" alias and the platform swaps itself.
   experiments: { tsconfigPaths: false },
+  // The Expo account and EAS project that build both apps (expo.dev/accounts/jlvision).
+  owner: "jlvision",
   extra: {
     isTV,
+    eas: { projectId: "ddf9935f-cd66-45db-850b-af999de976f8" },
   },
 };
 
