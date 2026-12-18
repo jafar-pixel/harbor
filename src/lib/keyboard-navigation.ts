@@ -83,6 +83,8 @@ const LOCAL_KEYBOARD_SELECTOR = [
 const AXIS_TOLERANCE = 24;
 
 let activeSearchEditEl: HTMLElement | null = null;
+/** Search boxes the TV's keyboard has been opened for (each overlay mounts a fresh box). */
+const tvKeyboardShown = new WeakSet<HTMLElement>();
 let navEnabled = false;
 let focusStylesInjected = false;
 let hasTvNavigationIntent = false;
@@ -885,6 +887,7 @@ function enterSearchEditMode(el: HTMLElement) {
     } catch {}
   }
   // The TV app opens its on-screen keyboard (and sends a keyboard's keys) only when asked.
+  tvKeyboardShown.add(el);
   showTvKeyboard();
 }
 
@@ -1349,7 +1352,18 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
        */
       if (isSearchOverlayAutoText) {
         clearSearchNavMode(active);
-        if (activeSearchEditEl !== active) showTvKeyboard();
+        // The TV's keyboard opens when the viewer asks to type (OK, or a key that types), never
+        // for an arrow on the way to the results. OK on an empty box brings it back after Back
+        // closed it. On a real keyboard the TV app links the box without showing it.
+        const typing = e.key.length === 1 || e.key === "Backspace";
+        const emptyBox = active instanceof HTMLInputElement && !active.value.trim();
+        if (
+          ((typing || e.key === "Enter") && !tvKeyboardShown.has(active)) ||
+          (e.key === "Enter" && emptyBox)
+        ) {
+          tvKeyboardShown.add(active);
+          showTvKeyboard();
+        }
         activeSearchEditEl = active;
         active.removeAttribute("data-tv-focused");
         active.setAttribute("data-search-editing", "true");

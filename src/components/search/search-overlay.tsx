@@ -65,7 +65,7 @@ export function SearchOverlay() {
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropGesture = useRef<(() => void) | null>(null);
-  const { openFilter, openMeta, openPerson, setView } = useView();
+  const { openFilter, openMeta, openPerson, setView, view } = useView();
   const [explore, setExplore] = useState<ExploreFrame[]>([]);
   const t = useT();
   const [guideOpen, setGuideOpen] = useState(false);
@@ -114,13 +114,14 @@ export function SearchOverlay() {
   useEffect(() => {
     const onType = (e: Event) => {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text;
-      if (!text) return;
+      // In Sports the top bar's search is the hub's own; it takes the letter instead.
+      if (!text || view === "sports") return;
       setQuery(open ? query + text : text);
       setOpen(true);
     };
     window.addEventListener(SEARCH_TYPE_EVENT, onType);
     return () => window.removeEventListener(SEARCH_TYPE_EVENT, onType);
-  }, [open, query, setOpen, setQuery]);
+  }, [open, query, setOpen, setQuery, view]);
 
   useEffect(() => {
     if (!open) return;
