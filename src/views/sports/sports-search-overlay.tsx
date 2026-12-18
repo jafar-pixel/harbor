@@ -19,10 +19,14 @@ import {
 } from "@/lib/sports/sports-search";
 import {
   hubGames,
+  openSportsSearchWith,
   setSportsSearchOpen,
+  takeSportsSearchTyped,
   useSportsSearchOpen,
 } from "@/lib/sports/sports-search-store";
 import { useView } from "@/lib/view";
+import { SEARCH_TYPE_EVENT, startTyping, tvFocus } from "@/lib/keyboard-navigation";
+import { hideTvKeyboard } from "@/lib/tv-keyboard";
 import { tuneSportsTv } from "./sports-tv-tuner";
 
 const ROW =
@@ -35,6 +39,18 @@ const ROW =
  */
 export function SportsSearchOverlay() {
   const open = useSportsSearchOpen();
+  const { view } = useView();
+  // A letter typed on a real keyboard while the Sports search button is highlighted opens this
+  // search with the letter in it (the main search does the same everywhere else).
+  useEffect(() => {
+    if (view !== "sports" || open) return;
+    const onType = (e: Event) => {
+      const text = (e as CustomEvent<{ text?: string }>).detail?.text;
+      if (text) openSportsSearchWith(text);
+    };
+    window.addEventListener(SEARCH_TYPE_EVENT, onType);
+    return () => window.removeEventListener(SEARCH_TYPE_EVENT, onType);
+  }, [view, open]);
   if (!open) return null;
   return <Panel />;
 }
@@ -42,14 +58,19 @@ export function SportsSearchOverlay() {
 function Panel() {
   const t = useT();
   const { openMatchDetail, openSportsPage } = useView();
-  const [query, setQuery] = useState("");
+  const [typed] = useState(takeSportsSearchTyped);
+  const [query, setQuery] = useState(typed);
+  const results = useRef<HTMLDivElement>(null);
   const [people, setPeople] = useState<SportsSearchHit[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const close = () => setSportsSearchOpen(false);
 
   useEffect(() => {
-    input.current?.focus();
+    // Opened by typing on a keyboard: keep typing in the box (the TV app links the keyboard and
+    // shows no on-screen one). Opened with the remote or a click: the box waits for OK.
+    if (typed && input.current) startTyping(input.current);
+    else input.current?.focus();
     const onBack = (e: Event) => {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -137,6 +158,15 @@ function Panel() {
             ref={input}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Down goes from the box to the results, so the remote never gets stuck typing.
+              if (e.key !== "ArrowDown") return;
+              const first = results.current?.querySelector<HTMLElement>("button");
+              if (!first) return;
+              e.preventDefault();
+              hideTvKeyboard();
+              tvFocus(first);
+            }}
             placeholder={t("Search games, teams, players and sports channels")}
             aria-label={t("Search sports")}
             data-tv-text-auto="true"
@@ -154,7 +184,7 @@ function Panel() {
             <X size={18} />
           </button>
         </div>
-        <div className="flex flex-col gap-5 overflow-y-auto p-4">
+        <div ref={results} className="flex flex-col gap-5 overflow-y-auto p-4">
           {q.length < 2 && (
             <p className="px-2 py-6 text-center text-[14px] text-ink-muted">
               {t("Type a team, player, league or channel. Sports only, no movies or shows.")}

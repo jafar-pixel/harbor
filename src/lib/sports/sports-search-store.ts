@@ -21,6 +21,21 @@ export function hubGames(): SportsGame[] {
   return games;
 }
 
+let typed = "";
+
+/** Opens the Sports search with text a keyboard already typed (a letter on the search button). */
+export function openSportsSearchWith(text: string): void {
+  typed = open ? typed : text;
+  setSportsSearchOpen(true);
+}
+
+/** The text the search was opened with, once. */
+export function takeSportsSearchTyped(): string {
+  const text = typed;
+  typed = "";
+  return text;
+}
+
 export function setSportsSearchOpen(next: boolean): void {
   if (open === next) return;
   open = next;
