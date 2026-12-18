@@ -1,3 +1,4 @@
+import { PagePreviewBand } from "@/components/page-preview/page-preview-band";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
@@ -314,6 +315,7 @@ export function Shows({ active = true }: { active?: boolean }) {
       {...wallpaper.pageProps}
     >
       <ScrollRootContext.Provider value={scrollEl}>
+        <PagePreviewBand scroller={scrollEl} />
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-32">
           <PageMast />
           <div className="relative">

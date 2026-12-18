@@ -6,6 +6,7 @@ import {
   prepareExpandingCardArtwork,
 } from "@/lib/expanding-card-artwork";
 import { expandedCardWidth } from "@/lib/poster-backdrop-expansion";
+import { publishFocusedCard } from "@/lib/focus-preview";
 import { observe } from "@/lib/visibility";
 import { useRowCardExpansion } from "../row-card-expansion";
 
@@ -125,6 +126,8 @@ export function useExpandingCard({
   );
 
   const onFocus = useCallback(() => {
+    // Every focused title card tells the page's preview band what it is (page-preview-band).
+    if (cardRef.current) publishFocusedCard(cardRef.current, meta);
     if (
       typeof document !== "undefined" &&
       document.documentElement.getAttribute("data-input-modality") === "pointer"
@@ -133,7 +136,7 @@ export function useExpandingCard({
       return;
     }
     armFocus();
-  }, [armFocus]);
+  }, [armFocus, cardRef, meta]);
   const onBlur = useCallback(() => {
     focusIntentRef.current = false;
     row?.collapse();
