@@ -147,10 +147,11 @@ jobs:
           cd src-tauri/binaries
           curl --fail --location --retry 3 --retry-all-errors "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -o "yt-dlp-${TARGET}.exe"
           curl --fail --location --retry 3 --retry-all-errors "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -o ffmpeg.zip
-          unzip -j ffmpeg.zip "*/bin/ffmpeg.exe" "*/bin/ffprobe.exe"
-          mv ffmpeg.exe "ffmpeg-${TARGET}.exe"
-          mv ffprobe.exe "ffprobe-${TARGET}.exe"
-          rm ffmpeg.zip
+          # Windows runners no longer ship unzip; PowerShell's Expand-Archive is always there.
+          powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath ffmpeg.zip -DestinationPath ffmpeg-x -Force"
+          cp ffmpeg-x/*/bin/ffmpeg.exe "ffmpeg-${TARGET}.exe"
+          cp ffmpeg-x/*/bin/ffprobe.exe "ffprobe-${TARGET}.exe"
+          rm -rf ffmpeg-x ffmpeg.zip
 
       # Not every PC has the Visual C++ runtime (MSVCP140.dll); the plain NSIS installer doesn't
       # install it, so the app carries Microsoft's redistributable DLLs next to its executable.
