@@ -95,6 +95,19 @@ for j in kotlin-stdlib-2.2.20 kotlin-reflect-2.2.20 kotlinx-coroutines-core-jvm-
   [ -s "$R/tools/$j.jar" ] || cp "$R/libs/$j.jar" "$R/tools/$j.jar"
 done
 
+# GitHub's Windows runners no longer ship unzip; Python and PowerShell can extract a zip too.
+extract_zip() {
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$1" -d "$2"
+  elif command -v python3 >/dev/null 2>&1 && python3 -c "" >/dev/null 2>&1; then
+    python3 -m zipfile -e "$1" "$2"
+  elif command -v python >/dev/null 2>&1; then
+    python -m zipfile -e "$1" "$2"
+  else
+    powershell.exe -NoProfile -Command "Expand-Archive -LiteralPath '$1' -DestinationPath '$2' -Force"
+  fi
+}
+
 echo "dex-tools/ (Dalvik to JVM conversion, used at runtime)"
 if [ -s "$R/tools/dex-tools/lib/dex-tools-v2.4.jar" ]; then
   echo "  have dex-tools-v2.4"
@@ -104,7 +117,7 @@ else
     https://github.com/pxb1988/dex2jar/releases/download/v2.4/dex-tools-v2.4.zip \
     ee7c45eb3c1d2474a6145d8d447e651a736a22d9664b6d3d3be5a5a817dda23a
   rm -rf "$R/tools/dex-tools" "$R/tools/dex-tools-v2.4"
-  unzip -q "$archive" -d "$R/tools"
+  extract_zip "$archive" "$R/tools"
   mv "$R/tools/dex-tools-v2.4" "$R/tools/dex-tools"
   rm -f "$archive"
 fi
