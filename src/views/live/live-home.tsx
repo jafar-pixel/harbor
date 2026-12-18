@@ -93,9 +93,40 @@ export function LiveHome({
   const heroSlot = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(false);
   const hasHero = heroItems.length > 0;
+
+  // Netflix-style, like the Sports Hub: Your TV and the channel box stay put at the top while
+  // the rows scroll under them, so the picture (on the Shield, the TV app's player placed over
+  // this box) never moves or shrinks. A window too short for that keeps the small corner screen.
+  const stage = useRef<HTMLDivElement>(null);
+  const [staged, setStaged] = useState(true);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || !active) return;
+    let scroller: HTMLElement | null = el.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+      scroller = scroller.parentElement;
+    if (!scroller) return;
+    const target = scroller;
+    const before = target.style.scrollPaddingTop;
+    const measure = () => {
+      const fits = el.offsetHeight <= target.clientHeight * 0.72;
+      setStaged(fits);
+      // Rows the remote moves to centre in the room under Your TV, never behind it.
+      target.style.scrollPaddingTop = fits ? `${el.offsetHeight + 12}px` : before;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(target);
+    return () => {
+      ro.disconnect();
+      target.style.scrollPaddingTop = before;
+    };
+  }, [active, hasHero]);
+
   useEffect(() => {
     const el = heroSlot.current;
-    if (!el || !active) {
+    if (!el || !active || staged) {
       setPinned(false);
       return;
     }
@@ -112,7 +143,7 @@ export function LiveHome({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [active, hasHero]);
+  }, [active, hasHero, staged]);
   // While pinned, rows the remote moves to stop below the small screen instead of under it.
   useEffect(() => {
     if (!pinned) return;
@@ -155,7 +186,11 @@ export function LiveHome({
 
   return (
     <div className="flex flex-col gap-8 pb-12">
-      <div className="flex flex-col gap-3">
+      <div
+        ref={stage}
+        // Only the pinning depends on the fit; the size never does, so the fit can't flip back and forth.
+        className={`-mx-6 flex flex-col gap-3 px-6 pb-3 pt-2 ${staged ? "sticky top-0 z-[6] bg-canvas shadow-[0_22px_28px_-24px_rgba(0,0,0,0.75)]" : ""}`}
+      >
         <div className="flex items-baseline gap-2.5 ps-[9px]">
           <h1 className="font-display text-[30px] font-medium leading-none tracking-tight text-ink">
             {t("Your TV")}
@@ -175,6 +210,9 @@ export function LiveHome({
               <div
                 ref={heroSlot}
                 className={`relative aspect-video w-full ${nativeTvAvailable() ? "" : "max-h-[72vh]"}`}
+                // Your TV stays 16:9 but no taller than about half the screen, so it can stay
+                // pinned with a full row of channels under it.
+                style={{ maxWidth: "calc(46vh * 16 / 9)" }}
               >
                 <LiveHero
                   items={heroItems}
