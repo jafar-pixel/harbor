@@ -2,7 +2,6 @@ import { useSettings } from "@/lib/settings";
 import { useT } from "@/lib/i18n";
 import { Section, Segmented, ToggleRow } from "./shared";
 import { SettingRow } from "./kit";
-import { DisplayPickerRow } from "./player-panel/display-picker";
 import {
   BP_OVERSCAN_VALUES,
   SOUND_VALUES,
@@ -21,24 +20,6 @@ export function BigPicturePanel() {
 
   return (
     <div className="harbor-cascade flex flex-col gap-10">
-      <Section title={t("Launch")}>
-        <ToggleRow
-          label={t("Open in Big Picture")}
-          sub={t("Start Harbor in the couch-friendly Big Picture layout whenever the app opens.")}
-          value={settings.bigPictureAutoStart}
-          onChange={(v) => update({ bigPictureAutoStart: v })}
-        />
-        {settings.bigPictureAutoStart && (
-          <DisplayPickerRow
-            label={t("Big Picture display")}
-            desc={t("Which monitor Big Picture opens on at startup.")}
-            newId="bigPicture:display"
-            value={settings.bigPictureDisplay}
-            onChange={(bigPictureDisplay) => update({ bigPictureDisplay })}
-          />
-        )}
-      </Section>
-
       <Section title={t("Interface")}>
         <ToggleRow
           label={t("Show the Big Picture button")}
