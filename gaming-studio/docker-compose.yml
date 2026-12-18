@@ -1,0 +1,49 @@
+name: jl-gaming-studio
+services:
+  romm:
+    image: ghcr.io/rommapp/romm:5.4.0
+    restart: unless-stopped
+    environment:
+      DB_HOST: romm-db
+      DB_NAME: romm
+      DB_USER: romm-user
+      DB_PASSWD: ${DB_PASSWD:?Run setup.sh --start}
+      ROMM_AUTH_SECRET_KEY: ${ROMM_AUTH_SECRET_KEY:?Run setup.sh --start}
+    ports:
+      - "127.0.0.1:${GAMING_PORT:-3104}:8080"
+    volumes:
+      - resources:/romm/resources
+      - redis:/redis-data
+      - assets:/romm/assets
+      - config:/romm/config
+      - type: bind
+        source: ${GAMING_LIBRARY:?Set GAMING_LIBRARY}
+        target: /romm/library
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      romm-db:
+        condition: service_healthy
+  romm-db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm-user
+      MARIADB_PASSWORD: ${DB_PASSWD:?Run setup.sh --start}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWD:?Run setup.sh --start}
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+volumes:
+  resources:
+  redis:
+  assets:
+  config:
+  database:
