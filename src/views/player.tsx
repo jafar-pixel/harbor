@@ -810,7 +810,6 @@ function NativePlayerView({
   useLiveFailover({
     src,
     status: snap.status,
-    started: playbackStartedRef.current,
     channelId: liveOverlay.currentChannelId,
     switchChannel: liveOverlay.switchChannel,
   });

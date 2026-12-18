@@ -1,6 +1,6 @@
 [package]
 name = "harbor"
-version = "0.9.144"
+version = "0.9.145"
 description = "JL Media Vision desktop media center"
 edition = "2021"
 
@@ -175,7 +175,6 @@ webview2-com = "0.39"
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.18", features = ["v3_24"] }
 zbus = { version = "5", default-features = false, features = ["tokio"] }
-
 
 [dev-dependencies]
 sevenz-rust2 = { version = "=0.20.2", default-features = false, features = ["compress"] }

@@ -301,7 +301,6 @@ export function BpSettingsPane({
           rows={[
             [t("Interface sounds"), bpSoundLabel(t, s.bigPictureSound)],
             [t("Controller navigation"), t(s.tvNavigation ? "On" : "Off")],
-            [t("Open in Big Picture"), t(s.bigPictureAutoStart ? "On" : "Off")],
             ...(version ? ([[t("Version"), version]] as Array<[string, string]>) : []),
           ]}
         />
