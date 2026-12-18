@@ -3633,3 +3633,19 @@
   background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
   backdrop-filter: blur(14px);
 }
+
+/* The preview's picture eases in as the remote moves from game to game. */
+.hub-preview-art {
+  animation: hub-preview-in 360ms ease-out both;
+}
+@keyframes hub-preview-in {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-preview-art {
+    animation: none;
+  }
+}

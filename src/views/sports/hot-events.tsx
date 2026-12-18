@@ -180,12 +180,15 @@ export function HotPoster({
   lead = false,
 
   onOpen,
+  onPreview,
 }: {
   game: SportsGame;
 
   lead?: boolean;
 
   onOpen: (game: SportsGame) => void;
+  /** The remote (or mouse) is on this card: the hub shows it on the TV. */
+  onPreview?: (game: SportsGame) => void;
 }) {
   const t = useT();
 
@@ -194,7 +197,11 @@ export function HotPoster({
   const league = hubLeague(game.league);
 
   return (
-    <article className={`hot-poster ${lead ? "is-lead" : ""}`}>
+    <article
+      className={`hot-poster ${lead ? "is-lead" : ""}`}
+      onFocus={onPreview && (() => onPreview(game))}
+      onMouseEnter={onPreview && (() => onPreview(game))}
+    >
       <div className="hot-poster-open" data-sports-preview-trigger>
         <div className="hot-poster-link">
           <button
