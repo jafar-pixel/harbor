@@ -38,13 +38,18 @@ function toAttached(candidate: StreamCandidate, result: ResolveResult): Attached
   };
 }
 
-export function useStreamPlayer(): (stream: AttachedStream, name: string) => void {
+/** Plays an attached stream: full screen when picked, small with `preview` (see useChannelPlayer). */
+export function useStreamPlayer(): (
+  stream: AttachedStream,
+  name: string,
+  preview?: boolean,
+) => void {
   const t = useT();
   const { openPlayer } = useView();
   return useCallback(
-    (stream: AttachedStream, name: string) => {
+    (stream: AttachedStream, name: string, preview = false) => {
       openPlayer({
-        sportsDocked: true,
+        sportsDocked: preview,
         meta: {
           id: `page-stream:${stream.url}`,
           type: "tv",
