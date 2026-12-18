@@ -218,14 +218,14 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
   const selected =
     matches.find((m) => m.channel.id === selectedId) ??
     matches.find((m) => m.tier === "exact" || m.attached);
-  const play = () => {
-    if (stream) playStream(stream, fixtureLabel);
+  const play = (preview = false) => {
+    if (stream) playStream(stream, fixtureLabel, preview);
     else if (selected) {
       setGameFeeds(fixtureLabel, [
         selected.channel,
         ...matches.map((m) => m.channel).filter((c) => c.id !== selected.channel.id),
       ]);
-      playChannel(selected.channel, fixtureLabel);
+      playChannel(selected.channel, fixtureLabel, preview);
     } else if (matches.length) setExpanded(true);
     else if (hasAddonSources) {
       addonAnchor.current?.scrollIntoView({ block: "nearest" });
@@ -242,7 +242,8 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
   useEffect(() => {
     if (!autoPlay || game.state !== "in" || !sure || autoStartedGames.has(game.id)) return;
     autoStartedGames.add(game.id);
-    play();
+    // Started by the page, not the viewer: a small preview, never full screen.
+    play(true);
   }, [autoPlay, game.state, game.id, sure]);
   return (
     <section ref={anchor} className="sh-watch-panel">
@@ -251,7 +252,7 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
           <strong>{t("Watch with your sources")}</strong>
           <small>{t("Your configured IPTV, M3U and Xtream channels, in one place.")}</small>
         </span>
-        <button className="sh-watch-play" onClick={play}>
+        <button className="sh-watch-play" onClick={() => play()}>
           <Play size={20} fill="currentColor" />
           {t(
             stream || selected
@@ -333,6 +334,13 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
               onClick={() => {
                 setSelectedId(match.channel.id);
                 setAttachedStream(game.id, null);
+                // Picking a channel plays it, full screen; the game's other channels stay
+                // lined up behind it for the failover.
+                setGameFeeds(fixtureLabel, [
+                  match.channel,
+                  ...matches.map((m) => m.channel).filter((c) => c.id !== match.channel.id),
+                ]);
+                playChannel(match.channel, fixtureLabel);
               }}
             >
               <NetworkMark logo={match.channel.logo} label={match.label} />

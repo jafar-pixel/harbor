@@ -17,15 +17,24 @@ export function fixtureLabelOf(game: SportsGame): string {
     : game.context?.name || game.home.name;
 }
 
-export function useChannelPlayer(): (channel: IptvChannel, subtitle: string) => void {
+/**
+ * Plays a channel for a game. A channel the viewer picks opens full screen, and Back brings it
+ * down to the small player on the page; `preview` starts it small instead (a live game's page
+ * starting its own channel), so opening a page never jumps to full screen.
+ */
+export function useChannelPlayer(): (
+  channel: IptvChannel,
+  subtitle: string,
+  preview?: boolean,
+) => void {
   const t = useT();
   const { openPlayer } = useView();
   return useCallback(
-    (channel: IptvChannel, subtitle: string) => {
+    (channel: IptvChannel, subtitle: string, preview = false) => {
       recordChannelPlay(channel);
       openPlayer({
         ...liveChannelSource(channel, subtitle),
-        sportsDocked: true,
+        sportsDocked: preview,
         meta: {
           id: `iptv:${channel.id}`,
           type: "tv",

@@ -1,7 +1,7 @@
 {
   "productName": "JL Media Vision",
   "mainBinaryName": "JL Media Vision",
-  "version": "0.9.146",
+  "version": "0.9.147",
   "identifier": "app.jlnetwork.dev",
   "app": {
     "windows": [
