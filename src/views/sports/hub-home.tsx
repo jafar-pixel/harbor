@@ -24,6 +24,7 @@ import { gameKey } from "@/lib/sports/hub-cache";
 import { reminderId, useSportsReminders } from "@/lib/sports/reminders";
 import type { LiveSportsChannelsData } from "@/views/live/live-home/jl-sports/live-sports-channels";
 import { HubGameDetails } from "./hub-game-details";
+import { HubPreview } from "./hub-preview";
 import { nativeTvAvailable } from "@/lib/player/native-tv/shell";
 import { requestSmallTvFull } from "@/lib/player/native-tv/small-screen";
 import { HotPoster, HotTeamTitle, hotEventTitle, useHotFeed, WeekLogos } from "./hot-events";
@@ -181,6 +182,17 @@ export function SportsHubHome({
   );
   const posters = mode === "week" ? week : upcomingToday;
   const sideGames = mode === "today" ? watchList : week;
+  // Netflix-style: while nothing is on the TV, it shows the game the remote is on (the first
+  // game until the remote moves), so moving through the lists changes the picture, not the page.
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const previewGame =
+    mode === "tv"
+      ? null
+      : ([...sideGames, ...posters].find((g) => gameKey(g) === focusedKey) ??
+        sideGames[0] ??
+        posters[0] ??
+        null);
+  const previewOn = (g: SportsGame) => setFocusedKey(gameKey(g));
   // One click puts a game on the Sports TV; a double click opens it full screen.
   const watchNow = (channels: IptvChannel[]) => {
     if (channels[0]) onWatch(channels[0]);
@@ -274,7 +286,10 @@ export function SportsHubHome({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
+      {/* Pinned, Netflix-style: the TV and its list stay put at the top of the page while the
+          posters below scroll under them, so the picture (on the Shield, the TV app's own
+          player placed over this box) never moves. */}
+      <div className="hub-stage grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* The TV app's screen is a true 16:9 TV, so the picture fills it; elsewhere the box
               keeps its height and its controls sit over the picture. */}
@@ -284,6 +299,7 @@ export function SportsHubHome({
               active={active}
               sourceNames={channels.sourceNames}
               onWatch={onWatch}
+              preview={previewGame ? <HubPreview game={previewGame} /> : undefined}
               emptyText={t(
                 "Pick a game or a channel to put it on. Click it again to watch full screen.",
               )}
@@ -358,6 +374,8 @@ export function SportsHubHome({
                     className="hot-week-item"
                     key={gameKey(g)}
                     aria-current={tuned?.key === `game:${gameKey(g)}`}
+                    onFocus={() => previewOn(g)}
+                    onMouseEnter={() => previewOn(g)}
                   >
                     <button
                       className="sh-event-open"
@@ -410,7 +428,7 @@ export function SportsHubHome({
           </div>
           <div className="hot-grid">
             {posters.map((g) => (
-              <HotPoster key={gameKey(g)} game={g} onOpen={onOpen} />
+              <HotPoster key={gameKey(g)} game={g} onOpen={onOpen} onPreview={previewOn} />
             ))}
           </div>
         </>

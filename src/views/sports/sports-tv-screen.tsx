@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Play, Star, Tv } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { IptvChannel } from "@/lib/iptv/types";
@@ -29,12 +29,15 @@ export function SportsTvScreen({
   active,
   sourceNames,
   emptyText,
+  preview,
   onWatch,
 }: {
   tuned: SportsTvTuned | null;
   active: boolean;
   sourceNames: Map<string, string>;
   emptyText: string;
+  /** Shown in place of the empty screen while nothing is tuned (the game the remote is on). */
+  preview?: ReactNode;
   onWatch: (channel: IptvChannel) => void;
 }) {
   const t = useT();
@@ -157,7 +160,8 @@ export function SportsTvScreen({
           />
         </div>
       )}
-      {!tuned && (
+      {!tuned && preview}
+      {!tuned && !preview && (
         <p className="absolute inset-x-8 top-[62%] text-center text-[14px] leading-relaxed text-white/75">
           {emptyText}
         </p>
