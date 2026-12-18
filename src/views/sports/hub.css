@@ -3584,6 +3584,19 @@
   background: transparent;
 }
 
+/* A game playing in the small player sits in the hero box at the top of the page (--hd-bottom is
+   set only while it does). The page starts below it, Netflix-style: the rows scroll under the
+   box's lower edge instead of under the video, and nothing is cut off on any tab. */
+.sh-frame {
+  padding-top: var(--hd-bottom, 0px);
+}
+:root[style*="--hd-bottom"] .sh-frame .sh-masthead {
+  padding-top: 24px;
+}
+:root[style*="--hd-bottom"] .sh-frame .jl-sports-bleed {
+  margin-top: 0;
+}
+
 /* Sports plugins (Your Game Day, The Postseason) sit between Top 10 and the hub; empty when off. */
 .sports-hub .sh-lead-experiences {
   padding-top: 24px;
@@ -3604,4 +3617,19 @@
   justify-content: space-between;
   gap: 12px;
   color: var(--color-ink-muted);
+}
+
+/* The Hub's TV band (hub-home.tsx) stays at the top of the Sports scroller; the posters and rows
+   pass under it. Opaque, so nothing shows through behind the picture. */
+.sports-hub .hub-stage {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  padding-block: 12px;
+  background: var(--color-canvas);
+  box-shadow: 0 22px 28px -24px rgb(0 0 0 / 0.75);
+}
+.sh-frame-wallpaper .sports-hub .hub-stage {
+  background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
+  backdrop-filter: blur(14px);
 }

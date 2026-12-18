@@ -274,7 +274,10 @@ export function SportsHubHome({
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
+      {/* Pinned, Netflix-style: the TV and its list stay put at the top of the page while the
+          posters below scroll under them, so the picture (on the Shield, the TV app's own
+          player placed over this box) never moves. */}
+      <div className="hub-stage grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(300px,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           {/* The TV app's screen is a true 16:9 TV, so the picture fills it; elsewhere the box
               keeps its height and its controls sit over the picture. */}

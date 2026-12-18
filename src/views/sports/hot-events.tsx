@@ -25,6 +25,7 @@ import { gameKey, mergeSlices } from "@/lib/sports/hub-cache";
 
 import { useSportsHub } from "./use-hub";
 
+import { isLeagueFanart } from "@/lib/sports/hub-artwork";
 import { useSportsArtwork } from "./use-artwork";
 
 import { EventLogo, useEventDate } from "./hub-cards";
@@ -65,7 +66,10 @@ function HotArtwork({
 
   const [loaded, setLoaded] = useState("");
 
-  const image = [art.backdrop, art.poster, venuePhoto?.photo, game.artwork, game.poster].find(
+  // The league's fan art is one picture for every game of the league: a card shows the arena or
+  // the two teams instead, so a week of NBA games doesn't look like the same card.
+  const backdrop = isLeagueFanart(game, art.backdrop) ? undefined : art.backdrop;
+  const image = [backdrop, art.poster, venuePhoto?.photo, game.artwork, game.poster].find(
     (url): url is string => !!url && !failed.includes(url),
   );
 
