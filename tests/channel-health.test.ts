@@ -53,3 +53,40 @@ test("a failed feed moves on to the next one for the game, skipping known failur
     null,
   );
 });
+
+test("live failover: a channel that shows a frame and then nothing has stalled", async () => {
+  const { startProgress, stepProgress, isStalled, LIVE_STALL_MS } =
+    await import("../src/views/player/hooks/use-live-failover.ts");
+  let p = startProgress(0, 0);
+  // The first frame arrives, then the position never moves again.
+  p = stepProgress(p, 0.1, 1000, false);
+  p = stepProgress(p, 0.1, LIVE_STALL_MS - 1, false);
+  assert.equal(isStalled(p, LIVE_STALL_MS - 1), false);
+  p = stepProgress(p, 0.1, LIVE_STALL_MS + 1000, false);
+  assert.equal(isStalled(p, LIVE_STALL_MS + 1000), true);
+});
+
+test("live failover: steady playback, pausing and a new stream are not stalls", async () => {
+  const { startProgress, stepProgress, isStalled, LIVE_STALL_MS } =
+    await import("../src/views/player/hooks/use-live-failover.ts");
+  let p = startProgress(0, 0);
+  for (let s = 1; s <= 60; s += 1) p = stepProgress(p, s, s * 1000, false);
+  assert.equal(isStalled(p, 60_000), false);
+  assert.ok(p.playedSec >= 3);
+  // Paused for a long time: never a stall.
+  for (let s = 61; s <= 120; s += 1) p = stepProgress(p, 60, s * 1000, true);
+  assert.equal(isStalled(p, 120_000), false);
+  // A new stream starts back at 0 and plays on.
+  p = stepProgress(p, 0, 121_000, false);
+  p = stepProgress(p, 1, 122_000, false);
+  assert.equal(isStalled(p, 122_000 + LIVE_STALL_MS - 1), false);
+});
+
+test("live failover: a picture that freezes mid-game stalls too", async () => {
+  const { startProgress, stepProgress, isStalled, LIVE_STALL_MS } =
+    await import("../src/views/player/hooks/use-live-failover.ts");
+  let p = startProgress(0, 0);
+  for (let s = 1; s <= 30; s += 1) p = stepProgress(p, s, s * 1000, false);
+  for (let s = 31; s <= 55; s += 1) p = stepProgress(p, 30, s * 1000, false);
+  assert.equal(isStalled(p, 30_000 + LIVE_STALL_MS), true);
+});
