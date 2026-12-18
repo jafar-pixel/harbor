@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Lock } from "lucide-react";
+import { ChevronDown, Gamepad2, Lock } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
@@ -10,7 +10,9 @@ import { useSettings } from "@/lib/settings";
 import { useHarborLogo } from "@/lib/harbor-logo";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { useParental, type LockableTab } from "@/lib/parental";
-import { useActiveKid } from "@/lib/profiles";
+import { useActiveKid, useProfiles } from "@/lib/profiles";
+import { gamingStudioUrl, canShowGamingStudio } from "@/lib/gaming/studio-link";
+import { openUrl } from "@/lib/window";
 import { useView, type View } from "@/lib/view";
 import { KidsSidebarDoodles } from "./kids-sidebar-doodles";
 import { CollapseToggle } from "@/chrome/sidebar/collapse-toggle";
@@ -30,7 +32,10 @@ const PRIMARY_IDS = new Set([
 
 export function Sidebar() {
   const { view, setView, chromeHidden } = useView();
-  const { locked, unlock, hiddenTabs } = useParental();
+  const { locked, unlock, hiddenTabs, hasPin } = useParental();
+  const { activeProfile } = useProfiles();
+  const gamingUrl = gamingStudioUrl(import.meta.env.VITE_JL_GAMING_URL);
+  const showGaming = canShowGamingStudio({ active: !!activeProfile, kid: !!activeProfile?.kid, protected: hasPin, locked });
   const { settings } = useSettings();
   const kid = useActiveKid();
   const t = useT();
@@ -127,6 +132,18 @@ export function Sidebar() {
           hiddenTabs={hiddenTabs}
           onPinNav={(v) => setPendingPinView(v)}
         />
+        {gamingUrl && showGaming && !chromeHidden && (
+          <button
+            type="button"
+            title="JL Gaming Studio"
+            aria-label="Open JL Gaming Studio"
+            onClick={() => openUrl(gamingUrl)}
+            className={`mx-2 mb-2 flex items-center justify-center gap-3 rounded-xl px-3 py-3 text-ink hover:bg-elevated focus-visible:outline focus-visible:outline-2 ${collapsed ? "" : "lg:justify-start"}`}
+          >
+            <Gamepad2 size={20} aria-hidden="true" />
+            {!collapsed && <span className="hidden lg:inline">Gaming Studio</span>}
+          </button>
+        )}
         <div className={`relative p-2 ${collapsed ? "" : "lg:p-4"}`}>
           <div
             aria-hidden
