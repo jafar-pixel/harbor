@@ -13,6 +13,12 @@ import {
   type SportsAddonListing,
 } from "./addon-sources-model";
 
+/**
+ * Sports plays from the viewer's IPTV channels only. Addon streams (Comet, StreamVault and
+ * other Stremio addons) are not searched or offered for games on any Sports page.
+ */
+export const SPORTS_ADDON_SOURCES_ENABLED = false;
+
 const cache = new Map<string, { at: number; rows: unknown[] }>();
 const manifests = new Map<string, { at: number; manifest: Addon["manifest"] }>();
 export function clearSportsAddonCatalogCache() {

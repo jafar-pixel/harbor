@@ -8,6 +8,7 @@ import {
   clearSportsAddonCatalogCache,
   loadSportsAddonListings,
   refreshSportsAddonManifests,
+  SPORTS_ADDON_SOURCES_ENABLED,
 } from "@/lib/sports/addon-sources";
 import { sportsAddonCatalogs, type SportsAddonListing } from "@/lib/sports/addon-sources-model";
 import { useSportsConsent } from "@/views/sports/access-gate";
@@ -38,7 +39,8 @@ export function useBpSportsAddonSources(game: SportsGame): BpSportsAddonSources 
   const gameRef = useRef(game);
   gameRef.current = game;
 
-  const active = consent.status === "accepted" && game.state !== "post";
+  const active =
+    SPORTS_ADDON_SOURCES_ENABLED && consent.status === "accepted" && game.state !== "post";
   const identity = JSON.stringify([
     game.startMs,
     game.home.name,
