@@ -2568,7 +2568,7 @@ dependencies = [
 
 [[package]]
 name = "harbor"
-version = "0.9.145"
+version = "0.9.146"
 dependencies = [
  "anyhow",
  "async-trait",

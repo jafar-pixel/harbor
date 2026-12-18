@@ -13,6 +13,7 @@ import {
   refreshSportsAddonManifests,
   loadSportsAddonListings,
   loadSportsAddonStreams,
+  SPORTS_ADDON_SOURCES_ENABLED,
 } from "@/lib/sports/addon-sources";
 import { sportsAddonCatalogs, type SportsAddonListing } from "@/lib/sports/addon-sources-model";
 import type { Stream } from "@/lib/streams/types";
@@ -26,7 +27,9 @@ type AddonSourcesProps = { game: SportsGame; onAvailable?: (available: boolean) 
 
 export function SportsAddonSources({ game, onAvailable }: AddonSourcesProps) {
   const consent = useSportsConsent();
-  return consent.status !== "accepted" || game.state === "post" ? null : (
+  return !SPORTS_ADDON_SOURCES_ENABLED ||
+    consent.status !== "accepted" ||
+    game.state === "post" ? null : (
     <AddonSources key={`${game.league}:${game.id}`} game={game} onAvailable={onAvailable} />
   );
 }
