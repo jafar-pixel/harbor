@@ -18,7 +18,7 @@ bash setup.sh --start
 
 Do not proceed if the Windows system drive is critically full; a WSL virtual disk can grow on C: even when Linux reports plentiful space. The default library is on D: at /mnt/d/JL-Gaming-Studio, and the database/config/saves remain in Docker-managed Linux volumes. The game library is mounted read-only to protect its contents; copy your own legitimately obtained games and firmware into roms/<platform> and bios/<platform> using the host. RomM's upload/delete/conversion functions cannot modify this mount.
 
-Only loopback port 3104 is published. No changes to Caddy, PROVEN, existing MediaVision deployment, Windows boot disk or WSL configuration are made. Complete local RomM admin setup before configuring a trusted private-network connection for MediaVision. Do not expose the setup wizard publicly. Use RomM's own login initially; don't share administrative credentials with the client. Add metadata provider credentials locally per RomM documentation if needed. Keep .env outside Git.
+Initial startup requires at least 20 GiB free on mounted C: and 2 GiB available WSL memory. The preview stack has conservative memory/CPU caps; defer large scans until resources are increased. Only loopback port 3110 is published. No changes to Caddy, PROVEN, existing MediaVision deployment, Windows boot disk or WSL configuration are made. Complete local RomM admin setup before configuring a trusted private-network connection for MediaVision. Do not expose the setup wizard publicly. Use RomM's own login initially; don't share administrative credentials with the client. Add metadata provider credentials locally per RomM documentation if needed. Keep .env outside Git.
 
 ## Integration milestones
 
