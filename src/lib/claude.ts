@@ -1,4 +1,5 @@
-import Anthropic from "@anthropic-ai/sdk";
+// Type only: the SDK itself (about a megabyte) loads on the first AI request, not at startup.
+import type Anthropic from "@anthropic-ai/sdk";
 import { AiSearchError, friendlyAiError } from "./ai-errors";
 import { DEFAULT_CLAUDE_MODEL, isClaudeModel } from "./ai-models";
 
@@ -42,7 +43,8 @@ export async function claudeText({
   maxTokens = 8000,
   signal,
 }: ClaudeRequest): Promise<string> {
-  const client = new Anthropic({
+  const { default: Sdk } = await import("@anthropic-ai/sdk");
+  const client = new Sdk({
     apiKey: key.trim(),
     // The key is the listener's own, typed into their own app, and calls go from their device.
     dangerouslyAllowBrowser: true,
@@ -65,7 +67,7 @@ export async function claudeText({
       { signal },
     );
   } catch (error) {
-    throw claudeError(error);
+    throw claudeError(Sdk, error);
   }
   if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") {
     throw new AiSearchError({
@@ -86,12 +88,12 @@ export async function claudeText({
   return text;
 }
 
-function claudeError(error: unknown): unknown {
-  if (error instanceof Anthropic.APIUserAbortError) return error;
-  if (error instanceof Anthropic.APIConnectionError) {
+function claudeError(Sdk: typeof Anthropic, error: unknown): unknown {
+  if (error instanceof Sdk.APIUserAbortError) return error;
+  if (error instanceof Sdk.APIConnectionError) {
     return new AiSearchError({ messageKey: "AI search failed.", detail: error.message });
   }
-  if (error instanceof Anthropic.APIError) {
+  if (error instanceof Sdk.APIError) {
     const detail = error.message ?? "";
     // Anthropic answers an empty balance with 400 "credit balance is too low".
     const status = error.status === 400 && /credit balance/i.test(detail) ? 402 : error.status;

@@ -164,6 +164,8 @@ function parseStoredSettings(raw: string | null): Settings {
       _mpvBufferSizeV1?: boolean;
       _anime4kIndicatorOffV1?: boolean;
       _primeCardsV1?: boolean;
+      _primeRailV1?: boolean;
+      _primeTrailersV1?: boolean;
       _pickerLayoutStremio?: boolean;
       _pickerLayoutStremioV2?: boolean;
       _stremioDeeplinkOnByDefault?: boolean;
@@ -335,6 +337,18 @@ function parseStoredSettings(raw: string | null): Settings {
       parsed._mpvBufferSizeV1 = true;
     }
     parsed.mpvBufferSize = sanitizeBufferSize(parsed.mpvBufferSize);
+    // The streaming-app menu: the slim rail that opens over the page (chrome/prime-rail.tsx).
+    // Switched on once; More › Expand sidebar brings the wide list back.
+    // Streaming-app hero: the muted trailer starts after two seconds on a title. Switched on
+    // once; Settings › Hero trailers turns it off.
+    if (!parsed._primeTrailersV1) {
+      parsed.heroTrailers = true;
+      parsed._primeTrailersV1 = true;
+    }
+    if (!parsed._primeRailV1) {
+      parsed.sidebarCollapsed = true;
+      parsed._primeRailV1 = true;
+    }
     // The streaming-app look: wide art cards with the title's logo in every row. Switched on
     // once for everyone; Settings › Display › Row card style still turns posters back on.
     if (!parsed._primeCardsV1) {

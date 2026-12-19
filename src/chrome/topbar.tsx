@@ -178,6 +178,7 @@ export function Topbar({ connecting = false }: { connecting?: boolean } = {}) {
         </div>
         <div
           {...dragProps}
+          data-harbor-search-slot
           className={`pointer-events-auto min-w-0 max-w-full transition-[width] duration-200 ease-out ${searchWidth}`}
         >
           {!hideSearch && !kid && !hybridBar && <SearchPill />}

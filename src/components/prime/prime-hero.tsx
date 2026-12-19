@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import "./prime-hero.css";
 
 /**
@@ -19,6 +19,8 @@ export function PrimeHero({
   actions,
   label,
   className = "",
+  trailerSlot,
+  trailerPlaying = false,
 }: {
   /** Changes when the item changes, so the picture and copy fade in again. */
   itemKey: string;
@@ -36,30 +38,62 @@ export function PrimeHero({
   label?: string;
   /** Extra classes, e.g. margins that let the hero reach the page edges past its padding. */
   className?: string;
+  /** Where the muted trailer plays (use-hero-trailer.ts), and whether it has frames yet. */
+  trailerSlot?: RefObject<HTMLDivElement | null>;
+  trailerPlaying?: boolean;
 }) {
   const ref = useRef<HTMLElement>(null);
   useStickyRoom(ref);
   const images = image.filter((u): u is string => !!u);
   const [failed, setFailed] = useState<string[]>([]);
   const picture = images.find((u) => !failed.includes(u));
+  // The new picture fades in over the old one, so changing titles never flashes the page colour.
+  const [layers, setLayers] = useState<{ key: string; src: string }[]>([]);
+  useEffect(() => {
+    if (!picture) return;
+    setLayers((l) =>
+      l[l.length - 1]?.src === picture
+        ? l
+        : [...l.slice(-1), { key: `${itemKey}|${picture}`, src: picture }],
+    );
+  }, [picture, itemKey]);
   const [logoFailed, setLogoFailed] = useState("");
   const shownFacts = (facts ?? []).filter(Boolean);
 
   return (
-    <section ref={ref} className={`prime-hero is-sticky ${className}`} aria-label={label}>
+    <section
+      ref={ref}
+      className={`prime-hero is-sticky ${className}`}
+      aria-label={label}
+      // Down from the hero's buttons goes to the first row, not the nearest stray control.
+      data-tv-hero-zone
+    >
       {picture ? (
-        <img
-          key={`${itemKey}|${picture}`}
-          className="prime-art"
-          src={picture}
-          alt=""
-          draggable={false}
-          decoding="async"
-          onError={() => setFailed((f) => [...f, picture])}
-        />
+        layers.map((layer, i) => (
+          <img
+            key={layer.key}
+            className={`prime-art ${trailerPlaying ? "is-under-video" : ""}`}
+            src={layer.src}
+            alt=""
+            draggable={false}
+            decoding="async"
+            onError={() => setFailed((f) => [...f, layer.src])}
+            onAnimationEnd={(e) => {
+              if (e.animationName === "prime-in" && i === layers.length - 1 && layers.length > 1)
+                setLayers((l) => l.slice(-1));
+            }}
+          />
+        ))
       ) : fallbackLogo ? (
         <img key={itemKey} className="prime-art is-logo" src={fallbackLogo} alt="" />
       ) : null}
+      {trailerSlot && (
+        <div
+          ref={trailerSlot}
+          className={`prime-video-slot ${trailerPlaying ? "is-playing" : ""}`}
+          aria-hidden
+        />
+      )}
       <div className="prime-shade" />
       <div className="prime-copy" key={itemKey}>
         {eyebrow && <span className="prime-eyebrow">{eyebrow}</span>}

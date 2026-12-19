@@ -129,6 +129,7 @@ export function CustomizeBar({
       )}
       <button
         onClick={onToggleEdit}
+        data-prime-edit-control={editMode ? undefined : ""}
         className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
           editMode
             ? "border-ink bg-ink text-canvas hover:opacity-90"
@@ -142,15 +143,7 @@ export function CustomizeBar({
   );
 }
 
-function OptionToggle({
-  label,
-  on,
-  onClick,
-}: {
-  label: string;
-  on: boolean;
-  onClick: () => void;
-}) {
+function OptionToggle({ label, on, onClick }: { label: string; on: boolean; onClick: () => void }) {
   return (
     <button
       onClick={onClick}

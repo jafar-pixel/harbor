@@ -42,12 +42,17 @@ function useOpen() {
 
 type Tab = "all" | "favorites" | "recent";
 
+/** Whether the theme in use has Environments. */
+export function useEnvironmentsOffered(): boolean {
+  const { settings } = useSettings();
+  const preset = settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
+  return !!preset?.environments;
+}
+
 /** Environments when the theme uses them: the floating pill and the panel it opens. */
 export function EnvironmentsChrome() {
-  const { settings } = useSettings();
   const { player } = useView();
-  const preset = settings.theme.preset !== "custom" ? getThemeById(settings.theme.preset) : null;
-  if (!preset?.environments) return null;
+  if (!useEnvironmentsOffered()) return null;
   return (
     <>
       {!player && <EnvironmentsButton />}

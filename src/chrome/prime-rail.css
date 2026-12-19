@@ -1,0 +1,134 @@
+/* The slim menu (prime-rail.tsx). The aside keeps a fixed 76px in the layout; the panel inside
+   grows over the page when the menu opens, so opening it never moves the page. */
+.prime-rail {
+  position: relative;
+  z-index: 60;
+  width: 76px;
+  flex-shrink: 0;
+  transition: opacity 240ms ease;
+}
+.prime-rail.is-hidden {
+  pointer-events: none;
+  opacity: 0;
+}
+.prime-rail-panel {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  display: flex;
+  width: 76px;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--color-canvas);
+  transition:
+    width 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms ease;
+}
+.prime-rail-panel.is-open {
+  width: 272px;
+  box-shadow: 24px 0 60px -20px rgb(0 0 0 / 0.85);
+}
+.prime-rail-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.7), rgb(0 0 0 / 0.25) 45%, transparent 75%);
+  animation: prime-rail-fade 220ms ease-out both;
+}
+.prime-rail-brand {
+  display: flex;
+  height: 84px;
+  flex-shrink: 0;
+  align-items: center;
+  padding-inline-start: 20px;
+  color: var(--color-ink);
+}
+.prime-rail-list {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 8px 10px 16px;
+  scrollbar-width: none;
+}
+.prime-rail-list::-webkit-scrollbar {
+  display: none;
+}
+.prime-rail-more {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  margin-top: 4px;
+  padding-top: 6px;
+  animation: prime-rail-fade 200ms ease-out both;
+}
+.prime-rail-item {
+  position: relative;
+  display: flex;
+  height: 52px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 18px;
+  border-radius: 12px;
+  padding-inline: 14px;
+  color: rgb(255 255 255 / 0.62);
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  outline: none;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+.prime-rail-icon {
+  display: inline-flex;
+  width: 28px;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.prime-rail-label {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.prime-rail-panel.is-open .prime-rail-label {
+  opacity: 1;
+}
+.prime-rail-item:hover,
+.prime-rail-item.is-active {
+  color: white;
+}
+.prime-rail-item.is-active::before {
+  content: "";
+  position: absolute;
+  inset-block: 14px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 3px;
+  background: white;
+}
+.prime-rail-item:focus-visible,
+.prime-rail-item[data-tv-focused="true"] {
+  background: white;
+  color: black;
+}
+.prime-rail-foot {
+  flex-shrink: 0;
+  padding: 8px 10px 14px;
+}
+/* The menu carries Search and Environments, so the top search bar and the floating pill would
+   only repeat them. The search bar stays mounted for its keyboard shortcut. */
+html:has(.prime-rail) .env-fab {
+  display: none;
+}
+html:has(.prime-rail) [data-harbor-search-slot] {
+  visibility: hidden;
+}
+@keyframes prime-rail-fade {
+  from {
+    opacity: 0;
+  }
+}
