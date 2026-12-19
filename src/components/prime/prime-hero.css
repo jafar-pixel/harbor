@@ -16,7 +16,35 @@
   height: 100%;
   object-fit: cover;
   object-position: center 25%;
-  animation: prime-in 420ms ease-out both;
+  transform-origin: 70% 40%;
+  will-change: transform, opacity;
+  /* Fade in over the last picture, then drift slowly like a camera move. */
+  animation:
+    prime-in 700ms ease-out both,
+    prime-drift 26s ease-in-out 700ms infinite alternate;
+  transition: opacity 900ms ease;
+}
+.prime-art.is-under-video {
+  opacity: 0;
+}
+.prime-video-slot {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 78%;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 900ms ease;
+  pointer-events: none;
+}
+.prime-video-slot.is-playing {
+  opacity: 1;
+}
+.prime-video-slot .prime-video {
+  position: absolute;
+  inset: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: cover;
 }
 .prime-art.is-logo {
   inset: 18% 8% auto auto;
@@ -131,15 +159,31 @@ html:not([data-input-modality="pointer"]) .prime-hero.is-sticky {
   top: var(--prime-sticky-top, 0);
   z-index: 5;
 }
+/* With the remote the page is hero and cards only; the small Customize / Choose apps buttons
+   show with a mouse, where editing a page happens. */
+html:not([data-input-modality="pointer"]) [data-prime-edit-control] {
+  display: none;
+}
 @keyframes prime-in {
   from {
     opacity: 0;
+  }
+}
+@keyframes prime-drift {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.1) translate3d(-1.5%, -1%, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .prime-art,
   .prime-copy {
     animation: none;
+  }
+  .prime-video-slot {
+    display: none;
   }
 }
 .prime-logo {

@@ -109,6 +109,12 @@ export function tvFocus(el: HTMLElement) {
   focusElement(el);
 }
 
+/** Where Right from the menu goes back to: the page element the remote left to open the menu. */
+let navReturnEl: HTMLElement | null = null;
+export function setNavReturnTarget(el: HTMLElement | null) {
+  navReturnEl = el;
+}
+
 export function tvHover(el: HTMLElement | null) {
   clearTvFocusRing();
   hoveredEl = el;
@@ -1054,6 +1060,15 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   const zone = active ? zoneOf(active) : "content";
+  if (zone === "nav" && dir === "right" && navReturnEl) {
+    const back = navReturnEl;
+    navReturnEl = null;
+    if (back.isConnected && isVisible(back) && !isInNav(back)) {
+      SFX.navigate(dir, getSoundType(back));
+      focusElement(back, "center");
+      return;
+    }
+  }
   const all = getFocusableInZone(zone, root);
   if (!all.length) {
     const nav = getNavFocusTarget();
@@ -1062,6 +1077,16 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
       focusElement(nav, isInTopChrome(nav) ? "none" : "center");
     }
     return;
+  }
+
+  if (!active) {
+    // A page that names its first button (the streaming-app hero's Play) starts there.
+    const start = document.querySelector<HTMLElement>("[data-tv-initial-focus]");
+    if (start && isVisible(start) && !isInNav(start)) {
+      SFX.navigate(dir, getSoundType(start));
+      focusElement(start, "center");
+      return;
+    }
   }
 
   if (!active || !all.includes(active)) {
@@ -1132,6 +1157,24 @@ export function moveFocus(dir: Dir, wrap: boolean = true): void {
   }
 
   const best = findBest(active, all, dir);
+  // Up from the rows under a pinned hero goes to the hero, never past it to the top bar.
+  if (dir === "up" && zone === "content") {
+    const heroItems = getFocusableInZone("hero", root);
+    const heroEl = heroItems[0]?.closest<HTMLElement>("[data-tv-hero-zone]");
+    if (heroEl && (!best || getRect(best).cy < heroEl.getBoundingClientRect().bottom)) {
+      const target = findClosestByX(active, heroItems) ?? getInitialFocus(heroItems);
+      if (target) {
+        SFX.navigate(dir, getSoundType(target));
+        focusElement(target, "center");
+        // Back at the hero the page is back at its top, the first row right under it.
+        let scroller = heroEl.parentElement;
+        while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY))
+          scroller = scroller.parentElement;
+        scroller?.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+  }
   if (best) {
     SFX.navigate(dir, getSoundType(best));
     focusElement(best, scroll);

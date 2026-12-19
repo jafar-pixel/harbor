@@ -104,6 +104,7 @@ export function YourApps() {
         <button
           type="button"
           onClick={() => setEditing((v) => !v)}
+          data-prime-edit-control={editing ? undefined : ""}
           className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-semibold text-ink-muted outline-none hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-accent"
         >
           {editing ? <Check size={14} /> : <Pencil size={14} />}

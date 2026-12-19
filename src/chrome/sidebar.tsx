@@ -23,6 +23,7 @@ import {
 } from "@/chrome/nav-items";
 import { NavHiddenTray, NavEditableItem, useNavDrag } from "@/chrome/nav-edit";
 import { useNavEditMode } from "@/chrome/nav-edit-mode";
+import { PrimeRail } from "@/chrome/prime-rail";
 
 const PRIMARY_IDS = new Set([
   "home",
@@ -37,7 +38,14 @@ const PRIMARY_IDS = new Set([
   "vod",
 ]);
 
+/** The slim streaming-app menu when the sidebar is collapsed; the wide list when expanded. */
 export function Sidebar() {
+  const { settings } = useSettings();
+  const kid = useActiveKid();
+  return settings.sidebarCollapsed && !kid ? <PrimeRail /> : <ClassicSidebar />;
+}
+
+function ClassicSidebar() {
   const editing = useNavEditMode();
   const { view, setView, chromeHidden } = useView();
   const { locked, unlock, hiddenTabs } = useParental();

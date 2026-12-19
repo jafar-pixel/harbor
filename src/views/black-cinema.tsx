@@ -83,20 +83,12 @@ export function BlackCinema({
       <TitleHero
         scroller={scrollEl}
         featured={heroSlides}
-        eyebrow={t("New & Featured")}
+        eyebrow={takeover ? t("Black History Month · Black Cinema") : t("New & Featured")}
         rotateMs={5000}
         extraActions={(m) => <FavoriteHeart meta={m} className="size-[52px]" />}
       />
       <div className={`flex flex-col gap-8 px-12 ${sections?.featured.length ? "pt-10" : "pt-28"}`}>
         <header className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-bold uppercase tracking-[0.32em] text-accent">
-              {takeover ? t("Black History Month · Black Cinema") : t("Black Cinema")}
-            </span>
-            <h1 className="font-display text-[30px] font-medium tracking-tight text-ink">
-              {t("Our Stories. Our Culture. Our Legacy.")}
-            </h1>
-          </div>
           <div role="tablist" className="flex flex-wrap gap-2">
             {BLACK_CINEMA_TABS.map((x) => (
               <button

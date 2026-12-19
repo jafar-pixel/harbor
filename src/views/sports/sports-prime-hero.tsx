@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Info, Radio } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
 import { PrimeHero } from "@/components/prime/prime-hero";
+import { useSettled } from "@/components/prime/use-settled";
 import { useT } from "@/lib/i18n";
 import type { IptvChannel } from "@/lib/iptv/types";
 import { getLeagueLabel, type SportsGame } from "@/lib/sports/espn";
@@ -38,7 +39,8 @@ export function SportsPrimeHero({
   onOpen: (game: SportsGame) => void;
 }) {
   const t = useT();
-  const item = useHubHero();
+  // Follow the remote once it rests on a card, not for every card it passes.
+  const item = useSettled(useHubHero(), 320);
   const game = item?.kind === "game" ? item.game : undefined;
   const art = useGameArt(game);
   const copy = useHeroCopy(item);

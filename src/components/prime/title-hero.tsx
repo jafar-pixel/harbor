@@ -12,6 +12,8 @@ import { useTitleLogo } from "@/lib/title-logo";
 import { useView } from "@/lib/view";
 import { useBpEnrichFor } from "@/views/big-picture/use-bp-enrich";
 import { PrimeHero } from "./prime-hero";
+import { useHeroTrailer } from "./use-hero-trailer";
+import { useSettled } from "./use-settled";
 
 /**
  * The hero of a page of title rows (Home, Movies, Shows). It shows the title card the remote last
@@ -48,13 +50,16 @@ export function TitleHero({
     const id = window.setInterval(() => setSlide((i) => i + 1), rotateMs);
     return () => window.clearInterval(id);
   }, [rotating, rotateMs]);
-  const meta = fromRows
+  const wanted = fromRows
     ? focused.meta
     : (featured[featured.length ? slide % featured.length : 0] ?? null);
+  // Follow the remote once it rests on a card, not for every card it passes.
+  const meta = useSettled(wanted, 320);
   const enrich = useBpEnrichFor(meta, !!meta);
   // The enrichment trails a render behind the focus: only use it for the title it is for.
   const detail = meta && enrich.id === meta.id ? enrich.detail : null;
   const pinnedLogo = useTitleLogo(meta?.id);
+  const trailer = useHeroTrailer(meta);
   if (!meta) return null;
 
   const rating = meta.imdbRating || detail?.rating;
@@ -74,6 +79,8 @@ export function TitleHero({
       itemKey={meta.id}
       label={meta.name}
       className={className}
+      trailerSlot={trailer.slot}
+      trailerPlaying={trailer.playing}
       image={[upsizeTmdb(detail?.backdrop || meta.background), upsizeTmdb(meta.poster)]}
       logo={pinnedLogo || detail?.logo || meta.logo}
       eyebrow={fromRows ? kind : eyebrow || kind}
@@ -85,6 +92,7 @@ export function TitleHero({
           <button
             type="button"
             className="prime-watch"
+            data-tv-initial-focus
             onClick={() =>
               openPicker(meta, smartPlayEpisode(meta), { autoPlay: settings.instantPlay })
             }

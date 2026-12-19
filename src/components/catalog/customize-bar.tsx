@@ -63,6 +63,7 @@ function BarButtons({ editMode, hasChanges, onToggleEdit, onReset, kids }: Props
       ) : (
         <button
           onClick={onToggleEdit}
+          data-prime-edit-control={editMode ? undefined : ""}
           className={`flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
             editMode
               ? "border-ink bg-ink text-canvas hover:opacity-90"
