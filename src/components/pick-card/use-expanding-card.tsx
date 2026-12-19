@@ -126,7 +126,7 @@ export function useExpandingCard({
   );
 
   const onFocus = useCallback(() => {
-    // Every focused title card tells the page's preview band what it is (page-preview-band).
+    // Every focused title card tells the page's hero what it is (prime/title-hero).
     if (cardRef.current) publishFocusedCard(cardRef.current, meta);
     if (
       typeof document !== "undefined" &&

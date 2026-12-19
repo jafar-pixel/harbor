@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CinemaHero } from "@/components/cinema-hero";
+import { TitleHero } from "@/components/prime/title-hero";
 import { Row } from "@/components/row";
 import { TopRankCard } from "@/components/top-rank-card";
 import type { Meta } from "@/lib/cinemeta";
@@ -54,7 +54,7 @@ export function BlackCinema({
   );
   void active;
   const heroSlides = useMemo(() => sections?.featured.map(blackCinemaMeta) ?? [], [sections]);
-  const [heroMeta, setHeroMeta] = useState<Meta | null>(null);
+  const [scrollEl, setScrollEl] = useState<HTMLElement | null>(null);
 
   // The first rows are built at once; the rest as the page scrolls near them.
   const shelf = (id: string, title: string, items: BlackCinemaTitle[], eager = false) => {
@@ -79,21 +79,14 @@ export function BlackCinema({
   };
 
   return (
-    <main className="flex-1 overflow-y-auto overflow-x-hidden pb-24">
-      {heroSlides.length > 0 && (
-        <div className="relative">
-          <CinemaHero
-            slides={heroSlides}
-            eyebrow={t("New & Featured")}
-            rotateMs={5000}
-            arrows
-            onActiveChange={setHeroMeta}
-          />
-          {heroMeta && (
-            <FavoriteHeart meta={heroMeta} className="absolute end-6 top-24 z-20 size-11" />
-          )}
-        </div>
-      )}
+    <main ref={setScrollEl} className="flex-1 overflow-y-auto overflow-x-hidden pb-24">
+      <TitleHero
+        scroller={scrollEl}
+        featured={heroSlides}
+        eyebrow={t("New & Featured")}
+        rotateMs={5000}
+        extraActions={(m) => <FavoriteHeart meta={m} className="size-[52px]" />}
+      />
       <div className={`flex flex-col gap-8 px-12 ${sections?.featured.length ? "pt-10" : "pt-28"}`}>
         <header className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">

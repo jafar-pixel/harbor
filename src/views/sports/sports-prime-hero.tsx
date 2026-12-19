@@ -1,6 +1,7 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { Info, Radio } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
+import { PrimeHero } from "@/components/prime/prime-hero";
 import { useT } from "@/lib/i18n";
 import type { IptvChannel } from "@/lib/iptv/types";
 import { getLeagueLabel, type SportsGame } from "@/lib/sports/espn";
@@ -39,35 +40,38 @@ export function SportsPrimeHero({
   const t = useT();
   const item = useHubHero();
   const game = item?.kind === "game" ? item.game : undefined;
+  const art = useGameArt(game);
+  const copy = useHeroCopy(item);
+  const channel = item?.channels[0];
   return (
-    <section className="sh-prime-hero" aria-label={item ? heroTitle(item) : undefined}>
-      {item && <HeroArt key={hubHeroKey(item)} game={game} logo={item.channels[0]?.logo} />}
-      <div className="sh-prime-shade" />
-      {item && (
-        <div className="sh-prime-copy" key={hubHeroKey(item)}>
-          {item.kind === "game" ? <GameCopy game={item.game} /> : <ChannelCopy item={item} />}
-          <div className="sh-prime-actions">
-            {item.channels[0] && (
-              <button
-                type="button"
-                className="sh-prime-watch"
-                onClick={() => onWatch(item.channels[0]!)}
-              >
+    <PrimeHero
+      itemKey={item ? hubHeroKey(item) : "none"}
+      label={item ? heroTitle(item) : undefined}
+      image={art}
+      fallbackLogo={channel?.logo}
+      eyebrow={copy?.eyebrow}
+      title={copy?.title}
+      facts={copy?.facts}
+      actions={
+        item && (
+          <>
+            {channel && (
+              <button type="button" className="prime-watch" onClick={() => onWatch(channel)}>
                 <Play size={18} />
                 {game?.state === "pre" ? t("Watch channel") : t("Watch")}
               </button>
             )}
             {game && (
-              <button type="button" className="sh-prime-secondary" onClick={() => onOpen(game)}>
+              <button type="button" className="prime-secondary" onClick={() => onOpen(game)}>
                 <Info size={18} />
                 {t("Details")}
               </button>
             )}
             {game?.state === "pre" && <SportsReminderButton game={game} />}
-          </div>
-        </div>
-      )}
-    </section>
+          </>
+        )
+      }
+    />
   );
 }
 
@@ -75,28 +79,32 @@ function heroTitle(item: NonNullable<ReturnType<typeof useHubHero>>): string {
   return item.kind === "game" ? hotEventTitle(item.game) : item.title;
 }
 
-function HeroArt({ game, logo }: { game?: SportsGame; logo?: string | null }) {
-  const images = useGameArt(game);
-  const [failed, setFailed] = useState<string[]>([]);
-  const image = images.find((u) => !failed.includes(u));
-  if (image)
-    return (
-      <img
-        className="sh-prime-art"
-        src={image}
-        alt=""
-        draggable={false}
-        decoding="async"
-        onError={() => setFailed((f) => [...f, image])}
-      />
-    );
-  if (logo) return <img className="sh-prime-art is-logo" src={logo} alt="" draggable={false} />;
-  return null;
-}
+type HeroCopy = { eyebrow: ReactNode; title: ReactNode; facts: ReactNode[] };
 
-function GameCopy({ game }: { game: SportsGame }) {
+function useHeroCopy(item: ReturnType<typeof useHubHero>): HeroCopy | undefined {
   const t = useT();
   const date = useEventDate();
+  if (!item) return undefined;
+  if (item.kind === "game") return gameCopy(item.game, t, date);
+  const ch = item.channels[0];
+  return {
+    eyebrow: (
+      <>
+        <Radio size={18} />
+        {t("Sports channel")}
+        {item.live && <b className="sh-prime-live">{t("Live")}</b>}
+      </>
+    ),
+    title: <span dir="auto">{item.title}</span>,
+    facts: ch ? [ch.name, ch.group] : [],
+  };
+}
+
+function gameCopy(
+  game: SportsGame,
+  t: ReturnType<typeof useT>,
+  date: ReturnType<typeof useEventDate>,
+): HeroCopy {
   const league = hubLeague(game.league);
   const when =
     game.state === "in"
@@ -104,46 +112,15 @@ function GameCopy({ game }: { game: SportsGame }) {
       : game.state === "post"
         ? `${t("Final")} · ${game.away.score ?? ""} – ${game.home.score ?? ""}`
         : date(game.startMs, false, game.dateOnly);
-  return (
-    <>
-      <span className="sh-prime-eyebrow">
+  return {
+    eyebrow: (
+      <>
         {league && <LeagueLogo league={league} size={22} />}
         {league ? getLeagueLabel(league) : game.league}
         {game.state === "in" && <b className="sh-prime-live">{t("Live")}</b>}
-      </span>
-      <h2>
-        <HotTeamTitle game={game} />
-      </h2>
-      <p className="sh-prime-facts">
-        <span>{when}</span>
-        {game.context?.name && <span>{game.context.name}</span>}
-        {game.context?.venue && <span>{game.context.venue}</span>}
-      </p>
-    </>
-  );
-}
-
-function ChannelCopy({
-  item,
-}: {
-  item: { title: string; live: boolean; channels: IptvChannel[] };
-}) {
-  const t = useT();
-  const ch = item.channels[0];
-  return (
-    <>
-      <span className="sh-prime-eyebrow">
-        <Radio size={18} />
-        {t("Sports channel")}
-        {item.live && <b className="sh-prime-live">{t("Live")}</b>}
-      </span>
-      <h2 dir="auto">{item.title}</h2>
-      {ch && (
-        <p className="sh-prime-facts">
-          <span>{ch.name}</span>
-          {ch.group && <span>{ch.group}</span>}
-        </p>
-      )}
-    </>
-  );
+      </>
+    ),
+    title: <HotTeamTitle game={game} />,
+    facts: [when, game.context?.name, game.context?.venue],
+  };
 }
