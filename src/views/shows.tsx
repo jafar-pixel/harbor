@@ -1,14 +1,12 @@
-import { PagePreviewBand } from "@/components/page-preview/page-preview-band";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
 import { ContinueCard } from "@/components/continue-card";
 import { dismissCw, isCwDismissed, useCwDismissVersion } from "@/lib/cw-dismiss";
-import { PeekHero } from "@/components/peek-hero";
+import { TitleHero } from "@/components/prime/title-hero";
 import { useHeroWallpaper } from "@/components/hero-wallpaper";
 import { Row, ScrollRootContext } from "@/components/row";
-import { TmdbNudge } from "@/components/nudge";
 import { useAuth } from "@/lib/auth";
 import { useProfiles, anyProfileSharesStremioWith } from "@/lib/profiles";
 import { topSeries, type Meta } from "@/lib/cinemeta";
@@ -253,7 +251,7 @@ export function Shows({ active = true }: { active?: boolean }) {
   }, []);
 
   const shownHero = useHideAnimeMetas(hero);
-  const [heroArt, setHeroArt] = useState<string | null>(null);
+  const heroArt = shownHero[0]?.background ?? shownHero[0]?.poster ?? null;
   const wallpaper = useHeroWallpaper(heroArt);
   const trendingMetas = useMemo(() => rows.find((r) => r.key === "trending")?.metas ?? [], [rows]);
   const shownTrending = useHideAnimeMetas(trendingMetas);
@@ -315,24 +313,14 @@ export function Shows({ active = true }: { active?: boolean }) {
       {...wallpaper.pageProps}
     >
       <ScrollRootContext.Provider value={scrollEl}>
-        <PagePreviewBand scroller={scrollEl} />
-        <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-32">
-          <PageMast />
-          <div className="relative">
-            <PeekHero
-              slides={shownHero}
-              onActive={(m) => setHeroArt(m.background ?? m.poster ?? null)}
-            />
-            <div className="absolute bottom-3 end-3 z-20">
-              <CatalogCustomizeBar
-                editMode={pageRows.editMode}
-                hasChanges={hasPageRowChanges(pageRows.custom)}
-                onToggleEdit={() => pageRows.setEditMode((v) => !v)}
-                onReset={() => pageRows.persist(resetPageRows())}
-              />
-            </div>
-          </div>
-          {!settings.tmdbKey && <TmdbNudge />}
+        <TitleHero scroller={scrollEl} featured={shownHero} eyebrow={t(bucketCopy().kicker)} />
+        <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
+          <CatalogCustomizeBar
+            editMode={pageRows.editMode}
+            hasChanges={hasPageRowChanges(pageRows.custom)}
+            onToggleEdit={() => pageRows.setEditMode((v) => !v)}
+            onReset={() => pageRows.persist(resetPageRows())}
+          />
           {cwItems.length > 0 && (
             <Row
               title={t("Pick up where you left off")}
@@ -373,21 +361,5 @@ export function Shows({ active = true }: { active?: boolean }) {
       {wallpaper.backdrop}
       {page}
     </>
-  );
-}
-
-function PageMast() {
-  const t = useT();
-  const copy = bucketCopy();
-  return (
-    <header data-tauri-drag-region className="flex flex-col gap-2">
-      <span className="text-[11px] font-bold uppercase tracking-[0.42em] text-ink-subtle">
-        {t(copy.kicker)}
-      </span>
-      <h1 className="font-display text-[44px] font-medium leading-[1.05] tracking-tight text-ink">
-        {t(copy.title)}
-      </h1>
-      <p className="max-w-2xl text-[15px] leading-relaxed text-ink-muted">{t(copy.subtitle)}</p>
-    </header>
   );
 }

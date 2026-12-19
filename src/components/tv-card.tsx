@@ -3,6 +3,7 @@ import type { Meta } from "@/lib/cinemeta";
 import { peekCachedLogo, resolveLogo } from "@/lib/logo";
 import { sizeImageUrl } from "@/lib/img-size";
 import { useContextMenu } from "@/lib/context-menu";
+import { publishFocusedCard } from "@/lib/focus-preview";
 import { useSettings } from "@/lib/settings";
 import { useView } from "@/lib/view";
 import { usePosterChain } from "@/components/poster";
@@ -74,6 +75,8 @@ export const TvCard = memo(function TvCard({
     <button
       type="button"
       onClick={open}
+      // The page's hero shows the title the remote is on.
+      onFocus={(e) => publishFocusedCard(e.currentTarget, meta)}
       onContextMenu={(e) => openContextMenu(e, { kind: "meta", meta })}
       title={meta.name}
       style={{ borderRadius: settings.posterRadius }}

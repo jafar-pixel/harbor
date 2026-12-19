@@ -163,6 +163,7 @@ function parseStoredSettings(raw: string | null): Settings {
       _mpvEmbedV4?: boolean;
       _mpvBufferSizeV1?: boolean;
       _anime4kIndicatorOffV1?: boolean;
+      _primeCardsV1?: boolean;
       _pickerLayoutStremio?: boolean;
       _pickerLayoutStremioV2?: boolean;
       _stremioDeeplinkOnByDefault?: boolean;
@@ -334,6 +335,12 @@ function parseStoredSettings(raw: string | null): Settings {
       parsed._mpvBufferSizeV1 = true;
     }
     parsed.mpvBufferSize = sanitizeBufferSize(parsed.mpvBufferSize);
+    // The streaming-app look: wide art cards with the title's logo in every row. Switched on
+    // once for everyone; Settings › Display › Row card style still turns posters back on.
+    if (!parsed._primeCardsV1) {
+      parsed.rowCardStyle = "tv";
+      parsed._primeCardsV1 = true;
+    }
     if (!parsed._anime4kIndicatorOffV1) {
       parsed.playerAnime4kIndicator = false;
       parsed._anime4kIndicatorOffV1 = true;

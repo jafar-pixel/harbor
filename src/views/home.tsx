@@ -1,4 +1,4 @@
-import { PagePreviewBand } from "@/components/page-preview/page-preview-band";
+import { TitleHero } from "@/components/prime/title-hero";
 import {
   startTransition,
   useCallback,
@@ -10,9 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { BackToTop } from "@/components/back-to-top";
-import { HeroCarousel, type Slide } from "@/components/hero-carousel";
+import type { Slide } from "@/components/hero-carousel";
 import { CollectionsRow } from "@/components/collections-row";
-import { TmdbNudge } from "@/components/nudge";
 import { Row, ScrollRootContext } from "@/components/row";
 import {
   addListRow,
@@ -36,7 +35,7 @@ import { StreamingRail } from "@/components/streaming-rail";
 import { TopRankCard } from "@/components/top-rank-card";
 import { setTop10Metas } from "@/lib/top10-set";
 import { fetchHeroFeed } from "@/lib/feed/hero-pool";
-import { hasTmdbProviderAddon, loadAddonRows, userAddons, type AddonRow } from "@/lib/addons";
+import { loadAddonRows, type AddonRow } from "@/lib/addons";
 import { isAnimeRow } from "@/views/anime";
 import { buildArabicHomeRows } from "@/lib/arabic/home-rows";
 import { buildRussianHomeRows } from "@/lib/russian/home-rows";
@@ -112,7 +111,7 @@ import {
 import type { HomeRow } from "./home/home-types";
 import { mergeLoadedHomeRows } from "./home/merge-loaded-rows";
 import { RowSkeleton } from "./home/row-skeleton";
-import { SetupSources, YourApps } from "./home/your-apps";
+import { YourApps } from "./home/your-apps";
 import { AddSourceModal } from "@/components/add-source-modal";
 import type { SourceRow } from "@/lib/custom-sources";
 
@@ -134,7 +133,6 @@ export function Home({
   const { settings, update } = useSettings();
   const hideSharedCw =
     settings.cwPerProfile && anyProfileSharesStremioWith(activeProfile, profiles);
-  const heroFull = settings.heroFull;
   const contentDrag = useContentDrag();
   const t = useT();
   const uiLang = useUiLanguage();
@@ -171,7 +169,6 @@ export function Home({
   const [items, setItems] = useState<LibraryItem[]>([]);
   const cwVersion = useCwDismissVersion();
   const [cwRootVersion, setCwRootVersion] = useState(0);
-  const [tmdbProvidedByAddon, setTmdbProvidedByAddon] = useState(false);
   const [addonsTick, setAddonsTick] = useState(0);
   const [buildTick, setBuildTick] = useState(0);
   const { isConnected: traktConnected, session: traktSession } = useTrakt();
@@ -293,12 +290,6 @@ export function Home({
         const attempt = buildRetryRef.current;
         buildRetryRef.current = attempt + 1;
         retryTimer = window.setTimeout(() => setBuildTick((n) => n + 1), 1500 * 2 ** attempt);
-      }
-
-      if (authKey) {
-        const installed = await userAddons(authKey).catch(() => []);
-        if (cancelled) return;
-        setTmdbProvidedByAddon(hasTmdbProviderAddon(installed));
       }
     })().catch(console.error);
     return () => {
@@ -883,10 +874,8 @@ export function Home({
 
   const shownRows = useHideAnimeRows(rows);
   const shownHeroSlides = useHideAnimeSlides(heroSlides);
+  const heroMetas = useMemo(() => shownHeroSlides.map((s) => s.meta), [shownHeroSlides]);
   const showHero = !heroReady || shownHeroSlides.length > 0 || editMode;
-  const tmdbNudgePosition = showHero
-    ? "pointer-events-none absolute inset-x-0 top-0 z-30"
-    : "relative z-30";
 
   const displayed = useMemo(() => {
     const FIRST_PAGE = 20;
@@ -1186,13 +1175,14 @@ export function Home({
       className="flex-1 overflow-y-auto overflow-x-hidden px-5 pt-24 pb-14 sm:px-8 lg:px-12 lg:pt-28"
     >
       <ScrollRootContext.Provider value={scrollEl}>
-        <PagePreviewBand scroller={scrollEl} />
+        {settings.homeMode !== "classic" && !homeRowsCustom.hidden.includes("hero") && (
+          <TitleHero
+            scroller={scrollEl}
+            featured={heroMetas}
+            className="-mx-5 -mt-24 mb-10 [--prime-sticky-top:-6rem] sm:-mx-8 lg:-mx-12 lg:-mt-28 lg:[--prime-sticky-top:-7rem]"
+          />
+        )}
         <div {...contentDrag} className="relative flex flex-col gap-12">
-          <div className={tmdbNudgePosition}>
-            <div className="pointer-events-auto">
-              <TmdbNudge suppress={tmdbProvidedByAddon || settings.homeMode === "classic"} />
-            </div>
-          </div>
           {editMode && (
             <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
               <div className="pointer-events-auto rounded-xl border border-edge-soft bg-canvas/95 px-3 py-2 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.75)] backdrop-blur-md">
@@ -1218,40 +1208,24 @@ export function Home({
             showHero && (
               <div
                 data-scroll-anchor="hero"
-                data-tv-hero-zone
-                className={`relative ${heroFull ? `${cwTop ? "" : "-mt-24 lg:-mt-28"} -mb-12 harbor-hero-full` : ""}`}
+                className="flex flex-wrap items-start justify-end gap-3 empty:hidden"
               >
-                {editMode && (
+                {editMode ? (
                   <PinnedRowControls
                     label={t("Featured hero")}
                     hidden={false}
                     onToggleHidden={() => handleToggleHidden("hero")}
                   />
-                )}
-                <HeroCarousel
-                  slides={shownHeroSlides}
-                  full={heroFull}
-                  fullQuality={settings.heroFullQuality}
-                  playTrailers={settings.heroTrailers}
-                  bottomAlign
-                  playSquare={!!homeRowsCustom.playButtonSquare}
-                  moreInfo={!!homeRowsCustom.secondaryMoreInfo}
-                />
-                {!editMode && (
-                  <div className="pointer-events-none absolute -bottom-3 end-5 z-20 flex justify-end [&>*]:pointer-events-auto">
-                    <CustomizeBar
-                      editMode={editMode}
-                      customization={homeRowsCustom}
-                      onToggleEdit={() => setEditMode((v) => !v)}
-                      onReset={() => mutateHomeRows(resetHomeRows())}
-                    />
-                  </div>
+                ) : (
+                  <CustomizeBar
+                    editMode={editMode}
+                    customization={homeRowsCustom}
+                    onToggleEdit={() => setEditMode((v) => !v)}
+                    onReset={() => mutateHomeRows(resetHomeRows())}
+                  />
                 )}
                 {seasonalInvitation && (
-                  <div
-                    data-hero-overlay-slot="seasonal"
-                    className="pointer-events-none absolute end-5 top-5 z-20 flex w-[min(360px,42%)] justify-end [&>*]:pointer-events-auto"
-                  >
+                  <div data-hero-overlay-slot="seasonal" className="w-[min(360px,42%)]">
                     {seasonalInvitation}
                   </div>
                 )}
@@ -1281,7 +1255,6 @@ export function Home({
             !showHero) &&
             seasonalInvitation}
           {experiencePlacement === "after-hero" && experienceShelf}
-          {!editMode && <SetupSources />}
           {!cwTop && cwBlock}
           {!editMode && <YourApps />}
           {settings.homeMode !== "classic" && (

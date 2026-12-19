@@ -359,7 +359,7 @@ export const DEFAULT: Settings = {
   hoverPreviewEnabled: false,
   hoverPreviewPlacement: "over",
   cardHoverStyle: "default",
-  rowCardStyle: "poster",
+  rowCardStyle: "tv",
   tvCardLogoPos: "bottomStart",
   scrollUpTrailer: false,
   cardHoverShine: false,

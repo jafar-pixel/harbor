@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Meta } from "@/lib/cinemeta";
 
-/** The title card that last took focus, for a page's pinned preview band. */
+/** The title card that last took focus, for the page's hero (prime/title-hero). */
 export type FocusedCard = { el: HTMLElement; meta: Meta };
 
 let current: FocusedCard | null = null;

@@ -1,13 +1,10 @@
-import { PagePreviewBand } from "@/components/page-preview/page-preview-band";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HomeExperiences, MOVIES_PLUGINS } from "@/views/experiences/home-experiences";
 import { BackToTop } from "@/components/back-to-top";
 import { CatalogRows } from "@/components/catalog/catalog-rows";
 import { CatalogCustomizeBar } from "@/components/catalog/customize-bar";
-import { CinemaHero } from "@/components/cinema-hero";
+import { TitleHero } from "@/components/prime/title-hero";
 import { Row, ScrollRootContext } from "@/components/row";
 import { PickCard } from "@/components/pick-card";
-import { TmdbNudge } from "@/components/nudge";
 import { blackAndWhitePage } from "@/lib/black-and-white";
 import { topMovies, type Meta } from "@/lib/cinemeta";
 import { useHideAnimeMetas, useHideAnimeRows } from "@/lib/anime-hide";
@@ -297,8 +294,7 @@ export function Movies({ active = true }: { active?: boolean }) {
   return (
     <main ref={scrollCb} className="relative h-full overflow-y-auto overflow-x-hidden bg-canvas">
       <ScrollRootContext.Provider value={scrollEl}>
-        <PagePreviewBand scroller={scrollEl} />
-        <CinemaHero slides={shownHero} eyebrow={t("Featured tonight")} />
+        <TitleHero scroller={scrollEl} featured={shownHero} eyebrow={t("Featured tonight")} />
         <div className="relative flex w-full flex-col gap-12 px-12 pb-32 pt-12">
           <CatalogCustomizeBar
             editMode={pageRows.editMode}
@@ -306,8 +302,6 @@ export function Movies({ active = true }: { active?: boolean }) {
             onToggleEdit={() => pageRows.setEditMode((v) => !v)}
             onReset={() => pageRows.persist(resetPageRows())}
           />
-          <HomeExperiences active={active} plugins={MOVIES_PLUGINS} />
-          {!settings.tmdbKey && <TmdbNudge />}
           {shownLetterboxdRows.map((row, i) => {
             const catalogId = row.key.replace("letterboxd-", "");
             return (

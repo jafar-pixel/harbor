@@ -1,0 +1,160 @@
+/* The streaming-app hero (prime-hero.tsx) shared by Home, Movies, Shows, Sports and Live TV. */
+.prime-hero {
+  position: relative;
+  height: clamp(380px, 56vh, 680px);
+  overflow: hidden;
+  background: var(--color-canvas);
+}
+/* A game in the small player is the top of the page then; the picture would only repeat it. */
+:root[style*="--hd-bottom"] .prime-hero {
+  display: none;
+}
+.prime-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 78%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  animation: prime-in 420ms ease-out both;
+}
+.prime-art.is-logo {
+  inset: 18% 8% auto auto;
+  width: 34%;
+  height: 46%;
+  object-fit: contain;
+  opacity: 0.55;
+}
+.prime-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-canvas) 0%,
+      var(--color-canvas) 22%,
+      color-mix(in srgb, var(--color-canvas) 70%, transparent) 40%,
+      transparent 66%
+    ),
+    linear-gradient(0deg, var(--color-canvas) 0%, transparent 32%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.55) 0%, transparent 22%);
+}
+.prime-copy {
+  position: absolute;
+  inset-inline-start: clamp(28px, 4vw, 64px);
+  bottom: clamp(44px, 9vh, 100px);
+  display: flex;
+  max-width: min(44%, 600px);
+  flex-direction: column;
+  gap: 14px;
+  color: white;
+  animation: prime-in 320ms ease-out both;
+}
+.prime-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.85);
+}
+.prime-copy h2 {
+  font-size: clamp(34px, 3.8vw, 62px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  text-shadow: 0 3px 18px rgb(0 0 0 / 0.5);
+}
+.prime-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.8);
+}
+.prime-facts span + span::before {
+  content: "·";
+  margin-inline-end: 16px;
+  color: rgb(255 255 255 / 0.45);
+}
+.prime-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.prime-watch,
+.prime-secondary {
+  display: inline-flex;
+  height: 52px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding-inline: 26px;
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+.prime-watch {
+  background: white;
+  color: black;
+}
+.prime-secondary {
+  background: rgb(255 255 255 / 0.16);
+  color: white;
+  backdrop-filter: blur(10px);
+}
+.prime-watch:hover,
+.prime-secondary:hover,
+.prime-watch:focus-visible,
+.prime-secondary:focus-visible,
+.prime-watch[data-tv-focused="true"],
+.prime-secondary[data-tv-focused="true"] {
+  transform: scale(1.05);
+}
+.prime-secondary:hover,
+.prime-secondary:focus-visible,
+.prime-secondary[data-tv-focused="true"] {
+  background: rgb(255 255 255 / 0.3);
+}
+
+/* With the remote or keyboard the hero stays at the top while the rows scroll under it, so the
+   picture keeps following focus; with a mouse the page scrolls normally. */
+html:not([data-input-modality="pointer"]) .prime-hero.is-sticky {
+  position: sticky;
+  /* A page with top padding sets this to minus that padding, so the hero pins to the very top. */
+  top: var(--prime-sticky-top, 0);
+  z-index: 5;
+}
+@keyframes prime-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .prime-art,
+  .prime-copy {
+    animation: none;
+  }
+}
+.prime-logo {
+  max-width: min(100%, 460px);
+  max-height: clamp(90px, 15vh, 170px);
+  object-fit: contain;
+  object-position: left bottom;
+  filter: drop-shadow(0 4px 18px rgb(0 0 0 / 0.55));
+}
+.prime-overview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: 16px;
+  line-height: 1.5;
+  color: rgb(255 255 255 / 0.78);
+}

@@ -3621,129 +3621,6 @@
 
 /* The Hub, streaming-app style (sports-prime-hero.tsx, hub-home.tsx): one full-width picture of
    the game the remote is on, its title and Watch on the left, wide cards in rows underneath. */
-.sh-prime-hero {
-  position: relative;
-  height: clamp(380px, 56vh, 680px);
-  overflow: hidden;
-  background: var(--color-canvas);
-}
-/* A game in the small player is the top of the page then; the picture would only repeat it. */
-:root[style*="--hd-bottom"] .sh-prime-hero {
-  display: none;
-}
-.sh-prime-art {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 78%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center 25%;
-  animation: sh-prime-in 420ms ease-out both;
-}
-.sh-prime-art.is-logo {
-  inset: 18% 8% auto auto;
-  width: 34%;
-  height: 46%;
-  object-fit: contain;
-  opacity: 0.55;
-}
-.sh-prime-shade {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(
-      90deg,
-      var(--color-canvas) 0%,
-      var(--color-canvas) 22%,
-      color-mix(in srgb, var(--color-canvas) 70%, transparent) 40%,
-      transparent 66%
-    ),
-    linear-gradient(0deg, var(--color-canvas) 0%, transparent 32%),
-    linear-gradient(180deg, rgb(0 0 0 / 0.55) 0%, transparent 22%);
-}
-.sh-prime-copy {
-  position: absolute;
-  inset-inline-start: clamp(28px, 4vw, 64px);
-  bottom: clamp(44px, 9vh, 100px);
-  display: flex;
-  max-width: min(44%, 600px);
-  flex-direction: column;
-  gap: 14px;
-  color: white;
-  animation: sh-prime-in 320ms ease-out both;
-}
-.sh-prime-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 15px;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.85);
-}
-.sh-prime-copy h2 {
-  font-size: clamp(34px, 3.8vw, 62px);
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.01em;
-  text-shadow: 0 3px 18px rgb(0 0 0 / 0.5);
-}
-.sh-prime-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  font-size: 15px;
-  font-weight: 500;
-  color: rgb(255 255 255 / 0.8);
-}
-.sh-prime-facts span + span::before {
-  content: "·";
-  margin-inline-end: 16px;
-  color: rgb(255 255 255 / 0.45);
-}
-.sh-prime-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-}
-.sh-prime-watch,
-.sh-prime-secondary {
-  display: inline-flex;
-  height: 52px;
-  align-items: center;
-  gap: 10px;
-  border-radius: 10px;
-  padding-inline: 26px;
-  font-size: 16px;
-  font-weight: 700;
-  outline: none;
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease;
-}
-.sh-prime-watch {
-  background: white;
-  color: black;
-}
-.sh-prime-secondary {
-  background: rgb(255 255 255 / 0.16);
-  color: white;
-  backdrop-filter: blur(10px);
-}
-.sh-prime-watch:hover,
-.sh-prime-secondary:hover,
-.sh-prime-watch:focus-visible,
-.sh-prime-secondary:focus-visible,
-.sh-prime-watch[data-tv-focused="true"],
-.sh-prime-secondary[data-tv-focused="true"] {
-  transform: scale(1.05);
-}
-.sh-prime-secondary:hover,
-.sh-prime-secondary:focus-visible,
-.sh-prime-secondary[data-tv-focused="true"] {
-  background: rgb(255 255 255 / 0.3);
-}
 .sh-prime-live {
   border-radius: 5px;
   background: var(--color-danger);
@@ -3764,7 +3641,7 @@
 .sh-masthead.is-under-hero {
   display: none;
 }
-.sh-prime-hero ~ .sh-view-tabs {
+.prime-hero ~ .sh-view-tabs {
   position: relative;
   z-index: 1;
   margin-top: -36px;
@@ -3871,15 +3748,4 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-ink-muted);
-}
-@keyframes sh-prime-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sh-prime-art,
-  .sh-prime-copy {
-    animation: none;
-  }
 }
