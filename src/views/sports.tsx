@@ -62,6 +62,7 @@ import {
 } from "./live/live-home/jl-sports/jl-sports-top";
 import { useSportsPageWallpaper } from "./live/live-home/jl-sports/use-page-wallpaper";
 import { SportsHubHome } from "./sports/hub-home";
+import { SportsPrimeHero } from "./sports/sports-prime-hero";
 import { TeamsAndPlayers } from "./sports/teams-players";
 import { SportsTvBand, type BandItem } from "./sports/sports-tv-band";
 import { replayChannels } from "@/lib/jl/sports/replays";
@@ -532,6 +533,8 @@ function SportsHubView({ active = false }: { active?: boolean }) {
         }}
         aria-label={t("Sports")}
       >
+        {/* The Hub opens on one big picture of the game the remote is on, streaming-app style. */}
+        {tab === "hub" && <SportsPrimeHero onWatch={jlChannels.play} onOpen={open} />}
         {lead && (
           <>
             {!homeHidden.includes("top10") && jlAll && (
@@ -560,7 +563,9 @@ function SportsHubView({ active = false }: { active?: boolean }) {
             </div>
           </>
         )}
-        <header className={`sh-masthead${lead ? " sh-masthead-below" : ""}`}>
+        <header
+          className={`sh-masthead${lead ? " sh-masthead-below" : ""}${tab === "hub" ? " is-under-hero" : ""}`}
+        >
           <div>
             <span className="sh-eyebrow">JL SPORTS</span>
             <h1>{t("Your Sports Hub")}</h1>
