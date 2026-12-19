@@ -27,7 +27,7 @@ import {
 import { useView } from "@/lib/view";
 import { SEARCH_TYPE_EVENT, startTyping, tvFocus } from "@/lib/keyboard-navigation";
 import { hideTvKeyboard } from "@/lib/tv-keyboard";
-import { tuneSportsTv } from "./sports-tv-tuner";
+import { useChannelPlayer } from "./watch-flow";
 
 const ROW =
   "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-start outline-none hover:bg-white/10 focus-visible:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent";
@@ -123,9 +123,10 @@ function Panel() {
     close();
     openMatchDetail(g);
   };
+  const playChannel = useChannelPlayer();
   const watchChannel = (c: IptvChannel) => {
     close();
-    tuneSportsTv({ key: `search:${c.id}`, title: c.name, live: true, channels: [c] });
+    playChannel(c, c.group ?? c.name);
   };
   const openHit = (h: SportsSearchHit) => {
     close();

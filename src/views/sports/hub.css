@@ -3619,33 +3619,267 @@
   color: var(--color-ink-muted);
 }
 
-/* The Hub's TV band (hub-home.tsx) stays at the top of the Sports scroller; the posters and rows
-   pass under it. Opaque, so nothing shows through behind the picture. */
-.sports-hub .hub-stage {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  padding-block: 12px;
+/* The Hub, streaming-app style (sports-prime-hero.tsx, hub-home.tsx): one full-width picture of
+   the game the remote is on, its title and Watch on the left, wide cards in rows underneath. */
+.sh-prime-hero {
+  position: relative;
+  height: clamp(380px, 56vh, 680px);
+  overflow: hidden;
   background: var(--color-canvas);
-  box-shadow: 0 22px 28px -24px rgb(0 0 0 / 0.75);
 }
-.sh-frame-wallpaper .sports-hub .hub-stage {
-  background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
-  backdrop-filter: blur(14px);
+/* A game in the small player is the top of the page then; the picture would only repeat it. */
+:root[style*="--hd-bottom"] .sh-prime-hero {
+  display: none;
+}
+.sh-prime-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 78%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+  animation: sh-prime-in 420ms ease-out both;
+}
+.sh-prime-art.is-logo {
+  inset: 18% 8% auto auto;
+  width: 34%;
+  height: 46%;
+  object-fit: contain;
+  opacity: 0.55;
+}
+.sh-prime-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      var(--color-canvas) 0%,
+      var(--color-canvas) 22%,
+      color-mix(in srgb, var(--color-canvas) 70%, transparent) 40%,
+      transparent 66%
+    ),
+    linear-gradient(0deg, var(--color-canvas) 0%, transparent 32%),
+    linear-gradient(180deg, rgb(0 0 0 / 0.55) 0%, transparent 22%);
+}
+.sh-prime-copy {
+  position: absolute;
+  inset-inline-start: clamp(28px, 4vw, 64px);
+  bottom: clamp(44px, 9vh, 100px);
+  display: flex;
+  max-width: min(44%, 600px);
+  flex-direction: column;
+  gap: 14px;
+  color: white;
+  animation: sh-prime-in 320ms ease-out both;
+}
+.sh-prime-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.85);
+}
+.sh-prime-copy h2 {
+  font-size: clamp(34px, 3.8vw, 62px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  text-shadow: 0 3px 18px rgb(0 0 0 / 0.5);
+}
+.sh-prime-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 15px;
+  font-weight: 500;
+  color: rgb(255 255 255 / 0.8);
+}
+.sh-prime-facts span + span::before {
+  content: "·";
+  margin-inline-end: 16px;
+  color: rgb(255 255 255 / 0.45);
+}
+.sh-prime-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.sh-prime-watch,
+.sh-prime-secondary {
+  display: inline-flex;
+  height: 52px;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding-inline: 26px;
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+  transition:
+    transform 160ms ease,
+    background-color 160ms ease;
+}
+.sh-prime-watch {
+  background: white;
+  color: black;
+}
+.sh-prime-secondary {
+  background: rgb(255 255 255 / 0.16);
+  color: white;
+  backdrop-filter: blur(10px);
+}
+.sh-prime-watch:hover,
+.sh-prime-secondary:hover,
+.sh-prime-watch:focus-visible,
+.sh-prime-secondary:focus-visible,
+.sh-prime-watch[data-tv-focused="true"],
+.sh-prime-secondary[data-tv-focused="true"] {
+  transform: scale(1.05);
+}
+.sh-prime-secondary:hover,
+.sh-prime-secondary:focus-visible,
+.sh-prime-secondary[data-tv-focused="true"] {
+  background: rgb(255 255 255 / 0.3);
+}
+.sh-prime-live {
+  border-radius: 5px;
+  background: var(--color-danger);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: white;
+}
+.sh-prime-live.is-card {
+  position: absolute;
+  top: 10px;
+  inset-inline-start: 10px;
 }
 
-/* The preview's picture eases in as the remote moves from game to game. */
-.hub-preview-art {
-  animation: hub-preview-in 360ms ease-out both;
+/* Under the hero: no page heading, just the tabs (tucked into the picture's fade), then the rows. */
+.sh-masthead.is-under-hero {
+  display: none;
 }
-@keyframes hub-preview-in {
+.sh-prime-hero ~ .sh-view-tabs {
+  position: relative;
+  z-index: 1;
+  margin-top: -36px;
+}
+:root[style*="--hd-bottom"] .sh-masthead.is-under-hero {
+  display: flex;
+}
+.sh-prime-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.sh-prime-rows > .hot-filters {
+  margin-bottom: 0;
+}
+.sh-prime-empty {
+  padding: 40px 0;
+  color: var(--color-ink-muted);
+}
+.sh-prime-card {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: 10px;
+  text-align: start;
+  outline: none;
+}
+.sh-prime-card-art {
+  position: relative;
+  display: grid;
+  aspect-ratio: 16 / 9;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: linear-gradient(
+    135deg,
+    var(--color-surface-2, #1b2230),
+    var(--color-surface, #121722)
+  );
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.sh-prime-card-art > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sh-prime-card-art.is-channel > img {
+  position: static;
+  max-width: 56%;
+  max-height: 58%;
+  object-fit: contain;
+}
+.sh-prime-card-logos {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.sh-prime-card-tv {
+  position: absolute;
+  top: 10px;
+  inset-inline-end: 10px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.55);
+  color: white;
+}
+.sh-prime-card:hover .sh-prime-card-art,
+.sh-prime-card:focus-visible .sh-prime-card-art,
+.sh-prime-card[data-tv-focused="true"] .sh-prime-card-art {
+  transform: scale(1.05);
+  box-shadow:
+    0 0 0 3px white,
+    0 18px 36px -14px rgb(0 0 0 / 0.8);
+}
+.sh-prime-card[aria-current="true"] .sh-prime-card-art {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
+}
+.sh-prime-card-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.sh-prime-card-copy strong {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+.sh-prime-card-copy small {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink-muted);
+}
+@keyframes sh-prime-in {
   from {
     opacity: 0;
-    transform: scale(1.03);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hub-preview-art {
+  .sh-prime-art,
+  .sh-prime-copy {
     animation: none;
   }
 }
