@@ -4,7 +4,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 mode=${1:---preflight}
 case "$mode" in --preflight|--start) ;; *) echo "Usage: bash setup.sh [--preflight|--start]" >&2; exit 2 ;; esac
 export GAMING_LIBRARY="${GAMING_LIBRARY:-/mnt/d/JL-Gaming-Studio}"
-export GAMING_PORT="${GAMING_PORT:-3104}"
+export GAMING_PORT="${GAMING_PORT:-3110}"
 [[ "$GAMING_PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$GAMING_PORT >= 1024 && 10#$GAMING_PORT <= 65535 )) || { echo "Invalid port"; exit 1; }
 # Avoid creating a fake /mnt/d directory when the Windows drive is absent.
 mountpoint -q /mnt/d || { echo "D: is not mounted in WSL; stop."; exit 1; }
@@ -34,6 +34,13 @@ fi
 if ss -H -ltn "sport = :$GAMING_PORT" | grep -q .; then
   echo "Port already occupied; no changes made."; exit 1
 fi
+# Conservative initial-deployment thresholds, not a claim about future usage.
+if mountpoint -q /mnt/c; then
+  c_free_kb=$(df -Pk /mnt/c | awk 'NR==2 {print $4}')
+  (( c_free_kb >= 20*1024*1024 )) || { echo "Less than 20 GiB free on C:; stop."; exit 1; }
+fi
+mem_available_kb=$(awk '/^MemAvailable:/ {print $2}' /proc/meminfo)
+(( mem_available_kb >= 2*1024*1024 )) || { echo "Less than 2 GiB available WSL memory; stop."; exit 1; }
 command -v openssl >/dev/null
 mkdir -p -- "$GAMING_LIBRARY/roms" "$GAMING_LIBRARY/bios"
 umask 077
