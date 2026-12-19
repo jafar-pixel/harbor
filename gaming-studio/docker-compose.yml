@@ -2,6 +2,8 @@ name: jl-gaming-studio
 services:
   romm:
     image: ghcr.io/rommapp/romm:5.4.0
+    mem_limit: 1536m
+    cpus: 1.5
     restart: unless-stopped
     environment:
       DB_HOST: romm-db
@@ -10,7 +12,7 @@ services:
       DB_PASSWD: ${DB_PASSWD:?Run setup.sh --start}
       ROMM_AUTH_SECRET_KEY: ${ROMM_AUTH_SECRET_KEY:?Run setup.sh --start}
     ports:
-      - "127.0.0.1:${GAMING_PORT:-3104}:8080"
+      - "127.0.0.1:${GAMING_PORT:-3110}:8080"
     volumes:
       - resources:/romm/resources
       - redis:/redis-data
@@ -27,6 +29,8 @@ services:
         condition: service_healthy
   romm-db:
     image: mariadb:11.4
+    mem_limit: 512m
+    cpus: 0.5
     restart: unless-stopped
     environment:
       MARIADB_DATABASE: romm
