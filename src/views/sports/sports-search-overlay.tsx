@@ -25,7 +25,13 @@ import {
   useSportsSearchOpen,
 } from "@/lib/sports/sports-search-store";
 import { useView } from "@/lib/view";
-import { SEARCH_TYPE_EVENT, startTyping, tvFocus } from "@/lib/keyboard-navigation";
+import {
+  SEARCH_TYPE_EVENT,
+  startTyping,
+  tvFocus,
+  usingPointer,
+  VOICE_SEARCH_EVENT,
+} from "@/lib/keyboard-navigation";
 import { hideTvKeyboard } from "@/lib/tv-keyboard";
 import { useChannelPlayer } from "./watch-flow";
 
@@ -49,7 +55,11 @@ export function SportsSearchOverlay() {
       if (text) openSportsSearchWith(text);
     };
     window.addEventListener(SEARCH_TYPE_EVENT, onType);
-    return () => window.removeEventListener(SEARCH_TYPE_EVENT, onType);
+    window.addEventListener(VOICE_SEARCH_EVENT, onType);
+    return () => {
+      window.removeEventListener(SEARCH_TYPE_EVENT, onType);
+      window.removeEventListener(VOICE_SEARCH_EVENT, onType);
+    };
   }, [view, open]);
   if (!open) return null;
   return <Panel />;
@@ -67,9 +77,9 @@ function Panel() {
   const close = () => setSportsSearchOpen(false);
 
   useEffect(() => {
-    // Opened by typing on a keyboard: keep typing in the box (the TV app links the keyboard and
-    // shows no on-screen one). Opened with the remote or a click: the box waits for OK.
-    if (typed && input.current) startTyping(input.current);
+    // Opened by typing or with the remote: the box is ready to type in, with the TV's keyboard
+    // (and its voice key) up, so one OK on Search is enough. Opened with a click: just focused.
+    if (input.current && (typed || !usingPointer())) startTyping(input.current);
     else input.current?.focus();
     const onBack = (e: Event) => {
       e.preventDefault();
@@ -79,9 +89,16 @@ function Panel() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
+    // Spoken again while the search is open: the new words replace the old.
+    const onVoice = (e: Event) => {
+      const text = (e as CustomEvent<{ text?: string }>).detail?.text;
+      if (text) setQuery(text);
+    };
     window.addEventListener("harbor:local-back", onBack, true);
     window.addEventListener("keydown", onKey);
+    window.addEventListener(VOICE_SEARCH_EVENT, onVoice);
     return () => {
+      window.removeEventListener(VOICE_SEARCH_EVENT, onVoice);
       window.removeEventListener("harbor:local-back", onBack, true);
       window.removeEventListener("keydown", onKey);
     };

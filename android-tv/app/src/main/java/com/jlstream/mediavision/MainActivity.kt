@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -25,6 +26,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
@@ -52,6 +54,19 @@ class MainActivity : AppCompatActivity() {
 
     /** The last key press came from a keyboard with letters (see [isLetterKeyboard]). */
     @Volatile private var lastKeyFromKeyboard = false
+
+    /** The remote's mic button: Android's speech prompt, whose words go into the app's search. */
+    private val voiceSearch = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+        if (result.resultCode != RESULT_OK || text.isNullOrEmpty() || !isAppUrl(web.url)) return@registerForActivityResult
+        // The spoken words are the typing, so no on-screen keyboard comes up over the results.
+        lastKeyFromKeyboard = true
+        web.requestFocus()
+        web.evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('harbor:voice-search',{detail:{text:${JSONObject.quote(text)}}}))",
+            null,
+        )
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -236,6 +251,13 @@ class MainActivity : AppCompatActivity() {
                     .hideSoftInputFromWindow(web.windowToken, 0)
             }
         }
+        val voice = event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
+        if (voice && onAppPage && fullscreenView == null) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !startVoiceSearch()) {
+                return super.dispatchKeyEvent(event)
+            }
+            return true
+        }
         val back = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_ESCAPE
         if (back) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -251,6 +273,22 @@ class MainActivity : AppCompatActivity() {
         // player in the small TV box must not stop the remote from reaching the page.
         if (fullscreenView == null && onAppPage && forwardNavigationKey(event)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Some remotes reach the app's search through this instead of a key press. */
+    override fun onSearchRequested(): Boolean =
+        if (onAppPage && startVoiceSearch()) true else super.onSearchRequested()
+
+    private fun startVoiceSearch(): Boolean {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search JL Media Vision")
+        return try {
+            voiceSearch.launch(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
     }
 
     /** Keep D-pad events in the app's focus system instead of WebView spatial navigation, on every screen. */

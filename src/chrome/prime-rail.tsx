@@ -5,7 +5,7 @@ import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
 import { applyNavCustomization, useAvailableNavItems, type NavItem } from "@/chrome/nav-items";
 import { useT } from "@/lib/i18n";
-import { setNavReturnTarget, tvFocus } from "@/lib/keyboard-navigation";
+import { setNavReturnTarget, tvFocus, usingPointer } from "@/lib/keyboard-navigation";
 import { useParental } from "@/lib/parental";
 import { useActiveKid } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
@@ -204,10 +204,6 @@ export function PrimeRail() {
       )}
     </>
   );
-}
-
-function usingPointer(): boolean {
-  return document.documentElement.getAttribute("data-input-modality") === "pointer";
 }
 
 function RailItem({

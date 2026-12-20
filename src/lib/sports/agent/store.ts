@@ -20,9 +20,19 @@ let version = 0;
 const listeners = new Set<() => void>();
 const rulesMemo = new Map<string, AgentLabel | null>();
 
+const nameKeys = new Map<string, string>();
+
 /** Channels are known by name, without case or extra spaces. */
 export function nameKey(name: string): string {
-  return name.toLowerCase().replace(/\s+/g, " ").trim();
+  let key = nameKeys.get(name);
+  if (key === undefined) {
+    // Matching asks for every channel several times per game; a big playlist's names are
+    // worked out once. Bounded so a provider renaming everything can't grow it forever.
+    if (nameKeys.size >= 200_000) nameKeys.clear();
+    key = name.toLowerCase().replace(/\s+/g, " ").trim();
+    nameKeys.set(name, key);
+  }
+  return key;
 }
 
 function read<T>(key: string): T | null {

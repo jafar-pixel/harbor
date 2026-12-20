@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { emitListToast } from "@/components/lists/list-toast";
-import { channelHealth, recordChannelResult } from "@/lib/iptv/channel-health";
+import { channelHealth, recordChannelChoppy, recordChannelResult } from "@/lib/iptv/channel-health";
 import type { IptvChannel } from "@/lib/iptv/types";
 import { getPlaybackPosition } from "@/lib/player/playback-clock";
 import { showNativeTvMessage } from "@/lib/player/native-tv/shell";
@@ -11,6 +11,8 @@ import type { PlayerSrc } from "@/lib/view";
 export const LIVE_STALL_MS = 20_000;
 /** Seconds of picture that has to actually play before a channel counts as working here. */
 const WORKING_AFTER_SEC = 3;
+/** Seconds frozen to buffer, after it started, before a channel counts as choppy here. */
+const CHOPPY_AFTER_SEC = 12;
 
 /** The next feed of the same game to try after `currentId`, skipping ones known to fail. */
 export function nextFeed(
@@ -109,9 +111,12 @@ export function useLiveFailover({
     if (!live) return;
     const url = src.url;
     let progress = startProgress(getPlaybackPosition(), Date.now());
+    let frozenSec = 0;
+    let choppy = false;
     const timer = window.setInterval(() => {
       if (failed.current === url) return;
       const now = Date.now();
+      const before = progress.pos;
       progress = stepProgress(
         progress,
         getPlaybackPosition(),
@@ -121,6 +126,18 @@ export function useLiveFailover({
       if (working.current !== url && progress.playedSec >= WORKING_AFTER_SEC) {
         working.current = url;
         recordChannelResult(url, true);
+      }
+      // Once it has played, every second the picture sits still is buffering; enough of it and
+      // the game's other feeds go ahead of this one next time.
+      if (
+        working.current === url &&
+        latest.current.status !== "paused" &&
+        progress.pos === before &&
+        ++frozenSec >= CHOPPY_AFTER_SEC &&
+        !choppy
+      ) {
+        choppy = true;
+        recordChannelChoppy(url);
       }
       if (isStalled(progress, now)) fail(url);
     }, 1000);

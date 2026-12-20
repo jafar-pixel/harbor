@@ -1,12 +1,21 @@
 import type { SportsGame } from "./espn-types";
 
-const normalize = (value: string) =>
-  value
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+const normalized = new Map<string, string>();
+/** Lower case, no accents or punctuation. Remembered: every game checks every channel name. */
+const normalize = (value: string) => {
+  let out = normalized.get(value);
+  if (out === undefined) {
+    if (normalized.size >= 200_000) normalized.clear();
+    out = value
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/\p{M}/gu, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+    normalized.set(value, out);
+  }
+  return out;
+};
 const words = (value: string) =>
   normalize(value)
     .split(/\s+/)
@@ -16,6 +25,41 @@ const words = (value: string) =>
 const hasPhrase = (haystack: string, needle: string) =>
   needle.length >= 3 && ` ${haystack} `.includes(` ${needle} `);
 const common = new Set(["united", "city", "club", "sporting", "athletic", "state", "university"]);
+
+type NameParts = {
+  /** The game a multi-game feed says it carries, in brackets after the list. */
+  carried: string | undefined;
+  listings: string[];
+  number: string | undefined;
+  dayMs: number | null;
+  replay: boolean;
+};
+
+const nameCache = new Map<string, NameParts>();
+
+/** What a channel's name says, which is the same for every game: worked out once per name. */
+function nameParts(channelName: string): NameParts {
+  let parts = nameCache.get(channelName);
+  if (parts) return parts;
+  if (nameCache.size >= 200_000) nameCache.clear();
+  // A feed that lists the night's games names the one it carries in brackets after them:
+  // "ESPN+ 133 | ...: FLA vs. FSU • MSU vs. DUKE (FLA vs. FSU) (2026-11-10 19:05)". That game
+  // decides the match, and a feed carrying another game is not this one.
+  const carried = [...channelName.matchAll(/\(([^()]*)\)/g)]
+    .map((m) => m[1])
+    .filter((inner) => /\b(?:vs?\.?|versus)\s|\s@\s/i.test(inner))
+    .at(-1);
+  const date = /\b(20\d{2})[-/.](\d{2})[-/.](\d{2})\b/.exec(channelName);
+  parts = {
+    carried,
+    listings: carried === undefined ? channelName.split(/\s[•|·]\s/) : [],
+    number: /\bufc\s*(\d{3,4})\b/i.exec(channelName)?.[1],
+    dayMs: date ? Date.UTC(+date[1], +date[2] - 1, +date[3]) : null,
+    replay: /\b(?:ended|replay|rerun|highlights|classic)\b/i.test(channelName),
+  };
+  nameCache.set(channelName, parts);
+  return parts;
+}
 
 /** Match event identity independently of network popularity. Short surnames such as Van
  * count only together with the opponent; a lone city/name never establishes a fixture. */
@@ -67,31 +111,23 @@ export function createEventChannelMatcher(game: SportsGame) {
     return { both: pairHit || sideHits.every(Boolean), any: sideHits.some(Boolean) };
   };
   return (channelName: string) => {
-    // A feed that lists the night's games names the one it carries in brackets after them:
-    // "ESPN+ 133 | ...: FLA vs. FSU • MSU vs. DUKE (FLA vs. FSU) (2026-11-10 19:05)". That game
-    // decides the match, and a feed carrying another game is not this one.
-    const carried = [...channelName.matchAll(/\(([^()]*)\)/g)]
-      .map((m) => m[1])
-      .filter((inner) => /\b(?:vs?\.?|versus)\s|\s@\s/i.test(inner))
-      .at(-1);
+    const name = nameParts(channelName);
     let both: boolean;
     let otherGame = false;
-    if (carried) {
-      const hit = sidesIn(carried);
+    if (name.carried !== undefined) {
+      const hit = sidesIn(name.carried);
       both = hit.both;
       otherGame = !hit.any;
     } else {
       // Otherwise both teams must be named in the same listing, not across two games.
-      const listings = channelName.split(/\s[•|·]\s/);
-      both = listings.some((part) => sidesIn(part).both);
+      both = name.listings.some((part) => sidesIn(part).both);
     }
-    const channelNumber = /\bufc\s*(\d{3,4})\b/i.exec(channelName)?.[1];
+    const channelNumber = name.number;
     const numberMatch = !!eventNumber && eventNumber === channelNumber;
     const numberConflict = !!eventNumber && !!channelNumber && eventNumber !== channelNumber;
-    const date = /\b(20\d{2})[-/.](\d{2})[-/.](\d{2})\b/.exec(channelName);
-    const dayMs = date ? Date.UTC(+date[1], +date[2] - 1, +date[3]) : null;
+    const dayMs = name.dayMs;
     const dateConflict = dayMs !== null && Math.abs(dayMs - eventDayMs) > 86400_000;
-    const replay = /\b(?:ended|replay|rerun|highlights|classic)\b/i.test(channelName);
+    const replay = name.replay;
     return {
       both,
       numberMatch,
