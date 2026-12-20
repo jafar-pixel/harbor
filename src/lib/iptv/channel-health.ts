@@ -17,9 +17,12 @@ export type ChannelHealthEntry = {
   fail: number;
   lastOkAt: number;
   lastFailAt: number;
+  /** When a play last kept freezing to buffer (see recordChannelChoppy). */
+  choppyAt?: number;
 };
 
-export type ChannelHealth = "working" | "failing" | "unknown";
+/** "choppy": plays, but the last time it kept stopping to buffer; offered after smooth feeds. */
+export type ChannelHealth = "working" | "choppy" | "failing" | "unknown";
 
 let cache: Record<string, ChannelHealthEntry> | null = null;
 const listeners = new Set<() => void>();
@@ -73,9 +76,20 @@ export function recordChannelResult(url: string, ok: boolean, now = Date.now()):
   save(map);
 }
 
+/** Records a play that kept stopping to buffer: the channel works, but other feeds go first. */
+export function recordChannelChoppy(url: string, now = Date.now()): void {
+  if (!url) return;
+  const map = { ...load() };
+  const key = healthKey(url);
+  const prev = map[key] ?? { ok: 0, fail: 0, lastOkAt: 0, lastFailAt: 0 };
+  map[key] = { ...prev, choppyAt: now };
+  save(map);
+}
+
 export function healthOf(entry: ChannelHealthEntry | undefined, now = Date.now()): ChannelHealth {
   if (!entry) return "unknown";
   if (entry.lastFailAt > entry.lastOkAt && now - entry.lastFailAt < FAIL_TTL_MS) return "failing";
+  if (entry.choppyAt && now - entry.choppyAt < FAIL_TTL_MS) return "choppy";
   if (entry.lastOkAt > 0) return "working";
   return "unknown";
 }

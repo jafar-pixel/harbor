@@ -4,7 +4,13 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { createPortal } from "react-dom";
 import { TvModalClose } from "@/components/tv-modal-close";
-import { SEARCH_TYPE_EVENT, tvFocus } from "@/lib/keyboard-navigation";
+import {
+  SEARCH_TYPE_EVENT,
+  startTyping,
+  tvFocus,
+  usingPointer,
+  VOICE_SEARCH_EVENT,
+} from "@/lib/keyboard-navigation";
 import { useT } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
 import { useSearch } from "@/lib/search-context";
@@ -119,15 +125,30 @@ export function SearchOverlay() {
       setQuery(open ? query + text : text);
       setOpen(true);
     };
+    const onVoice = (e: Event) => {
+      const text = (e as CustomEvent<{ text?: string }>).detail?.text;
+      if (!text || view === "sports") return;
+      setQuery(text);
+      setOpen(true);
+    };
     window.addEventListener(SEARCH_TYPE_EVENT, onType);
-    return () => window.removeEventListener(SEARCH_TYPE_EVENT, onType);
+    window.addEventListener(VOICE_SEARCH_EVENT, onVoice);
+    return () => {
+      window.removeEventListener(SEARCH_TYPE_EVENT, onType);
+      window.removeEventListener(VOICE_SEARCH_EVENT, onVoice);
+    };
   }, [open, query, setOpen, setQuery, view]);
 
   useEffect(() => {
     if (!open) return;
     const prevFocused =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const id = window.setTimeout(() => inputRef.current?.focus(), 30);
+    // With the remote, opening search is the request to type: the TV's keyboard comes up at once.
+    const id = window.setTimeout(() => {
+      const el = inputRef.current;
+      if (el && !usingPointer()) startTyping(el);
+      else el?.focus();
+    }, 30);
     document.body.style.overflow = "hidden";
     return () => {
       window.clearTimeout(id);

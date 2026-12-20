@@ -186,6 +186,11 @@ function reflectModalityAttr() {
   document.documentElement.setAttribute("data-input-modality", inputModality);
 }
 
+/** True while the viewer is using a mouse or touch rather than a remote or keyboard. */
+export function usingPointer(): boolean {
+  return document.documentElement.getAttribute("data-input-modality") === "pointer";
+}
+
 function setKeysModality() {
   if (inputModality === "keys") return;
   inputModality = "keys";
@@ -841,6 +846,8 @@ function clearTvFocusRing(except?: HTMLElement) {
  * while a Search button (`data-harbor-search`) was highlighted.
  */
 export const SEARCH_TYPE_EVENT = "harbor:search-type";
+/** The TV app's mic button: `detail.text` is what the viewer said, which replaces the search. */
+export const VOICE_SEARCH_EVENT = "harbor:voice-search";
 
 function setSearchNavMode(el: HTMLElement) {
   if (!isSearchLikeField(el)) return;

@@ -56,6 +56,12 @@ export type ChannelMatch = {
   failing: boolean;
   /** The viewer pinned it in the Sports agent. */
   pinned?: boolean;
+  /**
+   * How steadily it is likely to play: 2 a regular channel in the viewer's language, 1 a
+   * pop-up event feed (PPV, ESPN+, "Team vs Team"), 0 another language or a channel that kept
+   * buffering here. Among the feeds carrying the game, steadier goes first.
+   */
+  steady?: number;
   /** The viewer's own local station for a game on ABC, CBS, FOX or NBC. */
   local?: boolean;
   /** Another region's copy of ABC, CBS, FOX or NBC: below feeds named after the game. */
@@ -92,6 +98,8 @@ export type MatchOptions = {
   maxHeight?: number;
   /** Whether each channel plays here; defaults to what this device has learnt. */
   health?: (url: string) => ChannelHealth;
+  /** The viewer's language ("en", "es"); defaults to the page's. Other-language feeds go later. */
+  language?: string;
 };
 
 /** The quality a channel name claims: "ESPN UHD" 2160, "ESPN FHD" 1080, "ESPN SD" 480. */
@@ -128,6 +136,55 @@ const REGIONAL_KEYS = new Set(["abc", "cbs", "fox", "nbc"]);
 
 /** "ESPN+" and "ESPN Plus" are their own services, not the ESPN channel. */
 const PLUS_RE = /\+|\bplus\b/i;
+
+/**
+ * Pop-up feeds a provider opens for one event (PPV, ESPN+ and other streaming-service relays,
+ * "Team vs Team" channels). They carry the game, but buffer far more often than a regular
+ * channel, so a regular channel carrying the same game goes first.
+ */
+const EVENT_FEED_RE = /\+|\bplus\b|\bppv\b|\bevents?\b|\bvs\.?\s|\s@\s/i;
+
+/** Spanish-language sports feeds, which sit under the English ones unless the viewer reads Spanish. */
+const SPANISH_RE =
+  /\b(?:spanish|espa[nñ]ol|deportes|tudn|univision|unimas|telemundo|latino|latam|en espa[nñ]ol|\(es\)|\[es\]|spa)\b/i;
+const SPANISH_REGIONS = new Set([
+  "ES",
+  "MX",
+  "AR",
+  "CO",
+  "CL",
+  "PE",
+  "VE",
+  "EC",
+  "UY",
+  "PY",
+  "BO",
+  "CR",
+  "DO",
+  "GT",
+  "HN",
+  "NI",
+  "PA",
+  "SV",
+  "PR",
+  "CU",
+]);
+
+function pageLanguage(): string {
+  return (globalThis.document?.documentElement.lang || "en").toLowerCase();
+}
+
+/** See ChannelMatch.steady. */
+export function channelSteadiness(
+  name: string,
+  region: string | null,
+  health: ChannelHealth,
+  language = pageLanguage(),
+): number {
+  const spanish = SPANISH_RE.test(name) || (!!region && SPANISH_REGIONS.has(region));
+  if (health === "choppy" || (spanish && !language.startsWith("es"))) return 0;
+  return EVENT_FEED_RE.test(name) ? 1 : 2;
+}
 
 const W_TEAM_BOTH = 60;
 const W_TEAM_ONE = 26;
@@ -401,16 +458,29 @@ function scoreListings(p: PreparedChannel, listings: Listing[], reasons: MatchRe
  * The channel is the network carrying the game ("US: ESPN FHD" for an ESPN game), not a feed
  * that only names the game. ESPN+ and other "plus" services never count as their network.
  */
+const compactCores = new WeakMap<PreparedChannel, string | null>();
+const listingNames = new WeakMap<Listing, string[]>();
+
 function broadcastOf(p: PreparedChannel, listings: Listing[]): Listing | null {
-  if (PLUS_RE.test(stripPrefix(p.channel.name).rest)) return null;
-  const core = channelCore(p.norm);
-  const compact = core.replace(/ /g, "");
+  // The channel's side depends only on its name: worked out once per channel, not per game.
+  let compact = compactCores.get(p);
+  if (compact === undefined) {
+    compact = PLUS_RE.test(stripPrefix(p.channel.name).rest)
+      ? null
+      : channelCore(p.norm).replace(/ /g, "");
+    compactCores.set(p, compact);
+  }
+  if (compact === null) return null;
   for (const listing of listings) {
     if (listing.plus) continue;
-    const names = [
-      listing.norm.replace(/ /g, ""),
-      ...(NETWORK_ALIASES[listing.brand + (listing.number ?? "")] ?? []),
-    ];
+    let names = listingNames.get(listing);
+    if (!names) {
+      names = [
+        listing.norm.replace(/ /g, ""),
+        ...(NETWORK_ALIASES[listing.brand + (listing.number ?? "")] ?? []),
+      ];
+      listingNames.set(listing, names);
+    }
     // "ESPN 1" is ESPN itself; "ESPN 2" is not.
     if (names.some((n) => n === compact || (listing.number == null && `${n}1` === compact)))
       return listing;
@@ -462,6 +532,17 @@ export function matchChannelsForGame(
   index: SportsChannelIndex,
   opts: MatchOptions = {},
 ): ChannelMatch[] {
+  const out = createGameMatcher(game, index, opts)(index.channels);
+  out.sort(compareChannelMatches);
+  return out.slice(0, opts.limit ?? 8);
+}
+
+/** The game's setup worked out once; the returned function scores any run of the index's channels. */
+function createGameMatcher(
+  game: SportsGame,
+  index: SportsChannelIndex,
+  opts: MatchOptions,
+): (channels: readonly PreparedChannel[]) => ChannelMatch[] {
   const attachedIds = new Set(opts.attachedIds ?? []);
   const def = leagueForTag(game.league);
   const keywords = leagueKeywords(game.league);
@@ -470,106 +551,108 @@ export function matchChannelsForGame(
   const group = def?.group ?? "";
   const teams = [teamProfile(game.home), teamProfile(game.away)];
   const listings = listingsOf(opts.broadcastNames ?? game.broadcasts ?? []);
-  const out: ChannelMatch[] = [];
   const evidenceFor = createEventChannelMatcher(game);
   const maxHeight = opts.maxHeight ?? deviceMaxHeight();
   const health = opts.health ?? channelHealth;
 
   const gameNets = new Set(listings.filter((l) => !l.plus).map((l) => networkKey(l.norm)));
   const regionalGame = [...gameNets].some((k) => REGIONAL_KEYS.has(k));
-  for (const p of index.channels) {
-    // Channels the viewer hid in the Sports agent are never offered.
-    if (agentEdit(p.channel.name) === "hide") continue;
-    const attached = attachedIds.has(p.channel.id);
-    const guide = (index.programs?.get(p.channel.id) ?? []).find(
-      (program) =>
-        program.startMs <= game.startMs + 30 * 60_000 &&
-        program.endMs > game.startMs &&
-        (() => {
-          const evidence = evidenceFor(program.title);
-          return !evidence.conflict && (evidence.both || evidence.numberMatch);
-        })(),
-    );
-    const event = evidenceFor(guide?.title ?? p.channel.name);
-    if (event.conflict && !attached) continue;
-    const reasons: MatchReason[] = [];
-    let score = scoreTeams(p, teams, reasons) + event.score;
-    if (event.both || event.numberMatch)
-      reasons.push({
-        kind: "event",
-        label: guide ? "TV guide matchup" : event.both ? "Event matchup" : "Event number",
+  return (channels) => {
+    const out: ChannelMatch[] = [];
+    for (const p of channels) {
+      // Channels the viewer hid in the Sports agent are never offered.
+      if (agentEdit(p.channel.name) === "hide") continue;
+      const attached = attachedIds.has(p.channel.id);
+      const guide = (index.programs?.get(p.channel.id) ?? []).find(
+        (program) =>
+          program.startMs <= game.startMs + 30 * 60_000 &&
+          program.endMs > game.startMs &&
+          (() => {
+            const evidence = evidenceFor(program.title);
+            return !evidence.conflict && (evidence.both || evidence.numberMatch);
+          })(),
+      );
+      const event = evidenceFor(guide?.title ?? p.channel.name);
+      if (event.conflict && !attached) continue;
+      const reasons: MatchReason[] = [];
+      let score = scoreTeams(p, teams, reasons) + event.score;
+      if (event.both || event.numberMatch)
+        reasons.push({
+          kind: "event",
+          label: guide ? "TV guide matchup" : event.both ? "Event matchup" : "Event number",
+        });
+
+      for (const kw of keywords) {
+        if (p.pad.includes(` ${kw} `)) {
+          score += W_LEAGUE;
+          reasons.push({ kind: "league", label: leagueLabel });
+          break;
+        }
+        if (p.groupPad.includes(` ${kw} `)) {
+          score += W_LEAGUE_GROUP;
+          reasons.push({ kind: "league", label: leagueLabel });
+          break;
+        }
+      }
+
+      score += scoreNetworks(p, game.league, group, leagueRegion, reasons);
+      const listingScore = scoreListings(p, listings, reasons);
+      // The network by name, or as the Sports agent knows it (rules or Claude), or the viewer's own
+      // local station when the game is on ABC, CBS, FOX or NBC.
+      const label = agentLabel(p.channel.name);
+      const agentNet = label?.network ? networkKey(label.network) : "";
+      const yours =
+        regionalGame &&
+        (label?.kind === "local" || label?.kind === "team") &&
+        gameNets.has(agentNet) &&
+        channelAreaFit(p.channel.name) > 0;
+      const broadcast =
+        broadcastOf(p, listings) ??
+        (label?.kind === "network" && gameNets.has(agentNet)
+          ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null)
+          : null) ??
+        (yours ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null) : null);
+      if (broadcast) reasons.push({ kind: "broadcast", label: broadcast.norm });
+      if (yours) reasons.push({ kind: "region", label: "Your area" });
+      const elsewhere = regionalGame && !!broadcast && !yours;
+      // The game's own network always counts in full, however the provider spells it.
+      score += broadcast ? Math.max(listingScore, W_LISTING_EXACT) : listingScore;
+
+      const regionFit = regionStrength(p.region, leagueRegion);
+      if (regionFit > 0) {
+        score += regionFit * W_REGION;
+        if (p.regionLabel) reasons.push({ kind: "region", label: p.regionLabel });
+      }
+
+      if (!attached && score < FLOOR) continue;
+      const confidence = attached ? 1 : Math.max(0, Math.min(1, score / SATURATION));
+      // A channel that failed here and hasn't worked since is never picked for the viewer.
+      const state = health(p.channel.url);
+      const failing = state === "failing";
+      out.push({
+        channel: p.channel,
+        label: p.label,
+        score,
+        confidence: Math.round(confidence * 100) / 100,
+        tier: failing
+          ? "possible"
+          : attached || (broadcast && !elsewhere) || event.both || event.numberMatch
+            ? "exact"
+            : tierOf(Math.min(confidence, 0.84), false),
+        attached,
+        reasons: attached ? [{ kind: "attached", label: leagueLabel }, ...reasons] : reasons,
+        quality: p.quality ?? channelQuality(p.channel.name),
+        fit: qualityFit(p.quality ?? channelQuality(p.channel.name), maxHeight),
+        failing,
+        pinned: agentEdit(p.channel.name) === "pin",
+        local: yours,
+        // Some other copy of ABC, CBS, FOX or NBC: often another region's programming.
+        elsewhere,
+        steady: channelSteadiness(p.channel.name, p.region, state, opts.language),
       });
-
-    for (const kw of keywords) {
-      if (p.pad.includes(` ${kw} `)) {
-        score += W_LEAGUE;
-        reasons.push({ kind: "league", label: leagueLabel });
-        break;
-      }
-      if (p.groupPad.includes(` ${kw} `)) {
-        score += W_LEAGUE_GROUP;
-        reasons.push({ kind: "league", label: leagueLabel });
-        break;
-      }
     }
-
-    score += scoreNetworks(p, game.league, group, leagueRegion, reasons);
-    const listingScore = scoreListings(p, listings, reasons);
-    // The network by name, or as the Sports agent knows it (rules or Claude), or the viewer's own
-    // local station when the game is on ABC, CBS, FOX or NBC.
-    const label = agentLabel(p.channel.name);
-    const agentNet = label?.network ? networkKey(label.network) : "";
-    const yours =
-      regionalGame &&
-      (label?.kind === "local" || label?.kind === "team") &&
-      gameNets.has(agentNet) &&
-      channelAreaFit(p.channel.name) > 0;
-    const broadcast =
-      broadcastOf(p, listings) ??
-      (label?.kind === "network" && gameNets.has(agentNet)
-        ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null)
-        : null) ??
-      (yours ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null) : null);
-    if (broadcast) reasons.push({ kind: "broadcast", label: broadcast.norm });
-    if (yours) reasons.push({ kind: "region", label: "Your area" });
-    const elsewhere = regionalGame && !!broadcast && !yours;
-    // The game's own network always counts in full, however the provider spells it.
-    score += broadcast ? Math.max(listingScore, W_LISTING_EXACT) : listingScore;
-
-    const regionFit = regionStrength(p.region, leagueRegion);
-    if (regionFit > 0) {
-      score += regionFit * W_REGION;
-      if (p.regionLabel) reasons.push({ kind: "region", label: p.regionLabel });
-    }
-
-    if (!attached && score < FLOOR) continue;
-    const confidence = attached ? 1 : Math.max(0, Math.min(1, score / SATURATION));
-    // A channel that failed here and hasn't worked since is never picked for the viewer.
-    const failing = health(p.channel.url) === "failing";
-    out.push({
-      channel: p.channel,
-      label: p.label,
-      score,
-      confidence: Math.round(confidence * 100) / 100,
-      tier: failing
-        ? "possible"
-        : attached || (broadcast && !elsewhere) || event.both || event.numberMatch
-          ? "exact"
-          : tierOf(Math.min(confidence, 0.84), false),
-      attached,
-      reasons: attached ? [{ kind: "attached", label: leagueLabel }, ...reasons] : reasons,
-      quality: p.quality ?? channelQuality(p.channel.name),
-      fit: qualityFit(p.quality ?? channelQuality(p.channel.name), maxHeight),
-      failing,
-      pinned: agentEdit(p.channel.name) === "pin",
-      local: yours,
-      // Some other copy of ABC, CBS, FOX or NBC: often another region's programming.
-      elsewhere,
-    });
-  }
-
-  out.sort(compareChannelMatches);
-  return out.slice(0, opts.limit ?? 8);
+    return out;
+  };
 }
 
 export function compareChannelMatches(a: ChannelMatch, b: ChannelMatch): number {
@@ -589,8 +672,14 @@ export function compareChannelMatches(a: ChannelMatch, b: ChannelMatch): number 
           : match.reasons.some((r) => r.kind === "event")
             ? 1
             : 0;
+  // Among feeds that carry the game (its network, or a guide or name naming it), the steadiest
+  // first: a buffering PPV or ESPN+ relay, or a Spanish feed, waits behind a regular channel.
+  const steadyA = a.steady ?? 2;
+  const steadyB = b.steady ?? 2;
+  if (specificity(a) >= 2 && specificity(b) >= 2 && steadyA !== steadyB) return steadyB - steadyA;
   if (specificity(a) !== specificity(b)) return specificity(b) - specificity(a);
   if (!!a.local !== !!b.local) return a.local ? -1 : 1;
+  if (steadyA !== steadyB) return steadyB - steadyA;
   if (a.fit !== b.fit) return b.fit - a.fit;
   if (b.score !== a.score) return b.score - a.score;
   return a.label.localeCompare(b.label);
@@ -604,19 +693,15 @@ export async function matchChannelsForGameAsync(
   signal?: AbortSignal,
 ): Promise<ChannelMatch[]> {
   const limit = opts.limit ?? 8;
-  let best: ChannelMatch[] = [];
-  for (let offset = 0; offset < index.channels.length; offset += 128) {
+  const match = createGameMatcher(game, index, opts);
+  const found: ChannelMatch[] = [];
+  for (let offset = 0; offset < index.channels.length; offset += 512) {
     signal?.throwIfAborted();
-    const matches = matchChannelsForGame(
-      game,
-      { ...index, channels: index.channels.slice(offset, offset + 128) },
-      opts,
-    );
-    best = [...best, ...matches].sort(compareChannelMatches).slice(0, limit);
-    if (offset + 128 < index.channels.length) await yieldToBrowser();
+    found.push(...match(index.channels.slice(offset, offset + 512)));
+    if (offset + 512 < index.channels.length) await yieldToBrowser();
   }
   signal?.throwIfAborted();
-  return best;
+  return found.sort(compareChannelMatches).slice(0, limit);
 }
 
 export function bestChannelForGame(
