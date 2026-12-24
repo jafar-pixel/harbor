@@ -39,12 +39,14 @@ export function TitleHero({
 }) {
   const t = useT();
   const { settings } = useSettings();
-  const { openMeta, openPicker } = useView();
+  const { openMeta, openPicker, player } = useView();
+  // While anything plays, this page sits under the player: the hero stands still and stays quiet.
+  const paused = !!player;
   const focused = useFocusedCard();
   const fromRows =
     !!focused && !!scroller && focused.el.isConnected && scroller.contains(focused.el);
   const [slide, setSlide] = useState(0);
-  const rotating = !fromRows && !!rotateMs && featured.length > 1;
+  const rotating = !fromRows && !paused && !!rotateMs && featured.length > 1;
   useEffect(() => {
     if (!rotating) return;
     const id = window.setInterval(() => setSlide((i) => i + 1), rotateMs);
@@ -59,7 +61,7 @@ export function TitleHero({
   // The enrichment trails a render behind the focus: only use it for the title it is for.
   const detail = meta && enrich.id === meta.id ? enrich.detail : null;
   const pinnedLogo = useTitleLogo(meta?.id);
-  const trailer = useHeroTrailer(meta);
+  const trailer = useHeroTrailer(meta, paused);
   if (!meta) return null;
 
   const rating = meta.imdbRating || detail?.rating;
@@ -78,7 +80,7 @@ export function TitleHero({
     <PrimeHero
       itemKey={meta.id}
       label={meta.name}
-      className={className}
+      className={`${className ?? ""}${paused ? " is-paused" : ""}`}
       trailerSlot={trailer.slot}
       trailerPlaying={trailer.playing}
       image={[upsizeTmdb(detail?.backdrop || meta.background), upsizeTmdb(meta.poster)]}

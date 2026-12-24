@@ -23,12 +23,14 @@ async function trailerIds(tmdbKey: string, meta: Meta): Promise<string[]> {
 /**
  * The muted trailer of the hero's title, once the remote has rested on it for two seconds. The
  * hero draws `slot` behind its copy; `playing` turns true when the video has frames, so the
- * artwork can fade out under it. Off when Settings › Hero trailers is off or the app is hidden.
+ * artwork can fade out under it. Off when Settings › Hero trailers is off, the app is hidden, or
+ * `paused` (something is playing: the page stays mounted under the player, and a looping trailer
+ * there competes with the stream for the network and the TV's video decoder).
  */
-export function useHeroTrailer(meta: Meta | null) {
+export function useHeroTrailer(meta: Meta | null, paused = false) {
   const { settings } = useSettings();
   const visible = usePageVisible();
-  const enabled = settings.heroTrailers && !!meta && visible;
+  const enabled = settings.heroTrailers && !!meta && visible && !paused;
   const [info, setInfo] = useState<{ id: string; trailer: TrailerInfo } | null>(null);
 
   useEffect(() => {
