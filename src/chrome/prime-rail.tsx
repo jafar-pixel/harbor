@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Lock, Monitor, Mountain, PanelLeftOpen, Search } from "lucide-react";
+import { ChevronDown, Lock, Mic, Monitor, Mountain, PanelLeftOpen, Search } from "lucide-react";
 import { HarborMark } from "@/components/icons/harbor-mark";
 import { ParentalPinModal } from "@/components/parental-pin-modal";
 import { ProfileChip } from "@/chrome/sidebar/profile-chip";
@@ -10,6 +10,7 @@ import { useParental } from "@/lib/parental";
 import { useActiveKid } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { setSportsSearchOpen } from "@/lib/sports/sports-search-store";
+import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
 import { useSettings } from "@/lib/settings";
 import { usePreviewNavCustomization } from "@/lib/theme-preview";
 import { useView, type View } from "@/lib/view";
@@ -34,6 +35,7 @@ export function PrimeRail() {
   const { locked, unlock, hiddenTabs } = useParental();
   const kid = useActiveKid();
   const { setOpen: setSearchOpen } = useSearch();
+  const [voice] = useState(tvVoiceSearchAvailable);
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [pinFor, setPinFor] = useState<View | null>(null);
@@ -126,6 +128,14 @@ export function PrimeRail() {
               // In Sports the search is the hub's own: games, teams and sports channels.
               onClick={() => (view === "sports" ? setSportsSearchOpen(true) : setSearchOpen(true))}
             />
+            {voice && (
+              <RailButton
+                icon={<Mic size={24} strokeWidth={2.1} />}
+                label={t("Voice search")}
+                // Says what to look for; the words open this page's search (Sports: its own).
+                onClick={startTvVoiceSearch}
+              />
+            )}
             {main.map((item) => (
               <RailItem key={item.id} item={item} active={view === item.view} onGo={go} />
             ))}

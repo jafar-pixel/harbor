@@ -1,4 +1,4 @@
-import { X, Loader2, CornerDownLeft, CalendarRange, Tag } from "lucide-react";
+import { X, Loader2, CornerDownLeft, CalendarRange, Tag, Mic } from "lucide-react";
 import { Search } from "@/components/icons/search-icon";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
@@ -11,6 +11,7 @@ import {
   usingPointer,
   VOICE_SEARCH_EVENT,
 } from "@/lib/keyboard-navigation";
+import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
 import { useT } from "@/lib/i18n";
 import type { Meta } from "@/lib/cinemeta";
 import { useSearch } from "@/lib/search-context";
@@ -56,6 +57,7 @@ const SteamStoreSearch = lazy(() =>
 );
 
 export function SearchOverlay() {
+  const [voice] = useState(tvVoiceSearchAvailable);
   const {
     open,
     setOpen,
@@ -463,6 +465,17 @@ export function SearchOverlay() {
                 />
               )}
             </div>
+            {voice && (
+              <button
+                type="button"
+                onClick={startTvVoiceSearch}
+                aria-label={t("Voice search")}
+                title={t("Voice search")}
+                className="grid size-10 shrink-0 place-items-center rounded-full text-ink-subtle outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <Mic size={20} />
+              </button>
+            )}
             {status === "loading" && storeQuery === null && (
               <Loader2 size={18} className="shrink-0 animate-spin text-ink-subtle" />
             )}
