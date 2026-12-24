@@ -58,7 +58,18 @@ class MainActivity : AppCompatActivity() {
     /** The remote's mic button: Android's speech prompt, whose words go into the app's search. */
     private val voiceSearch = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
-        if (result.resultCode != RESULT_OK || text.isNullOrEmpty() || !isAppUrl(web.url)) return@registerForActivityResult
+        if (result.resultCode != RESULT_OK || text.isNullOrEmpty()) {
+            // Say so instead of nothing happening, with Android's answer, so a prompt that hears
+            // nothing on a given remote can be told apart from one that was closed.
+            android.util.Log.i("JLVoice", "speech prompt: code=${result.resultCode} words=${text?.length ?: 0}")
+            android.widget.Toast.makeText(
+                this,
+                "Voice search didn't get any words (code ${result.resultCode}). Try again, or use the mic on the on-screen keyboard.",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+            return@registerForActivityResult
+        }
+        if (!isAppUrl(web.url)) return@registerForActivityResult
         // The spoken words are the typing, so no on-screen keyboard comes up over the results.
         lastKeyFromKeyboard = true
         web.requestFocus()
@@ -319,15 +330,31 @@ class MainActivity : AppCompatActivity() {
             // Only a field being typed in keeps the arrows; a focused field the remote is moving
             // through (not editing) lets them move focus on, so the remote never gets stuck.
             "if(a&&(a.matches('textarea,select')||a.isContentEditable||" +
-            "(a.matches('input')&&a.hasAttribute('data-search-editing'))))return false;" +
+            "(a.matches('input')&&a.hasAttribute('data-search-editing'))))return 'typing';" +
             "var e=new KeyboardEvent('$type',{key:'$key',code:'$key'," +
             "bubbles:true,cancelable:true,repeat:$repeat});var target=a||r;" +
             "target.dispatchEvent(e);" +
             "if(e.type==='keydown'&&e.key==='Enter'&&!e.defaultPrevented&&a&&" +
             "a.matches('button,a[href],[role=button],input[type=button],input[type=submit]'))a.click();" +
             "return true;})()"
+        val fromRemote = !isLetterKeyboard(event)
         web.evaluateJavascript(script) { result ->
-            if (result != "true" && !isFinishing && !isDestroyed) web.dispatchKeyEvent(copy)
+            if (isFinishing || isDestroyed || result == "true") return@evaluateJavascript
+            // OK on a search box being typed in. While Android's keyboard is up it takes the
+            // remote's OK itself, so reaching here means it closed (after a search, or Back): OK
+            // brings it back. Sent on as Enter it searched again and the keyboard never returned,
+            // so search worked once and then not again.
+            if (result == "\"typing\"" && key == "Enter" && fromRemote) {
+                if (type == "keydown") {
+                    lastKeyFromKeyboard = false
+                    val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+                    web.requestFocus()
+                    imm.restartInput(web)
+                    imm.showSoftInput(web, 0)
+                }
+                return@evaluateJavascript
+            }
+            web.dispatchKeyEvent(copy)
         }
         return true
     }
