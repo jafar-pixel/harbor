@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Radio, Search, Trophy, Tv, Users, X } from "lucide-react";
+import { Mic, Radio, Search, Trophy, Tv, Users, X } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import { readActiveId } from "@/lib/iptv/active-source";
 import { getCachedPlaylist } from "@/lib/iptv/store";
@@ -32,7 +32,7 @@ import {
   usingPointer,
   VOICE_SEARCH_EVENT,
 } from "@/lib/keyboard-navigation";
-import { hideTvKeyboard } from "@/lib/tv-keyboard";
+import { hideTvKeyboard, startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
 import { useChannelPlayer } from "./watch-flow";
 
 const ROW =
@@ -74,6 +74,7 @@ function Panel() {
   const [people, setPeople] = useState<SportsSearchHit[]>([]);
   const [peopleLoading, setPeopleLoading] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [voice] = useState(tvVoiceSearchAvailable);
   const close = () => setSportsSearchOpen(false);
 
   useEffect(() => {
@@ -192,6 +193,17 @@ function Panel() {
             autoComplete="off"
             className="h-16 w-full bg-transparent text-[20px] text-ink placeholder:text-ink-subtle focus:outline-none"
           />
+          {voice && (
+            <button
+              type="button"
+              onClick={startTvVoiceSearch}
+              aria-label={t("Voice search")}
+              title={t("Voice search")}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-ink-subtle outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Mic size={20} />
+            </button>
+          )}
           <button
             type="button"
             onClick={close}

@@ -24,6 +24,10 @@
     prime-drift 26s ease-in-out 700ms infinite alternate;
   transition: opacity 900ms ease;
 }
+.prime-hero.is-paused .prime-art {
+  /* Under the player: no camera move repainting the page behind the video. */
+  animation-play-state: paused;
+}
 .prime-art.is-under-video {
   opacity: 0;
 }

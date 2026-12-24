@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { claimTrailerVideo, releaseTrailerVideo, trailerVideoHeldBy } from "@/lib/trailer-video";
+import { useView } from "@/lib/view";
 
 const SRC_DELAY_MS = 120;
 
@@ -14,7 +15,12 @@ export function useTrailerVideo(opts: {
   video: RefObject<HTMLVideoElement | null>;
   ready: boolean;
 } {
-  const { src, active, className, loop, onEnded } = opts;
+  const { src, className, loop, onEnded } = opts;
+  // No trailer plays, or keeps downloading, while the viewer watches something: the page stays
+  // mounted under the player, and a second video there took the network and the TV's decoder
+  // from the stream, which then kept stopping to buffer.
+  const { player } = useView();
+  const active = opts.active && !player;
   const slot = useRef<HTMLDivElement | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
   const token = useRef<object>({});

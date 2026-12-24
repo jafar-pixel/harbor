@@ -535,6 +535,21 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Whether Android has a speech prompt to open (the Google app provides it on the Shield). */
+        @JavascriptInterface
+        fun canVoice(): Boolean =
+            packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
+
+        /**
+         * The page's own mic button. The remote's mic button belongs to Google Assistant on the
+         * Shield and never reaches the app, but an app may always open Android's speech prompt.
+         */
+        @JavascriptInterface
+        fun voice() {
+            if (!onAppPage) return
+            runOnUiThread { if (isAppUrl(web.url)) startVoiceSearch() }
+        }
+
         @JavascriptInterface
         fun hide() {
             runOnUiThread {
