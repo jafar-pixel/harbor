@@ -10,6 +10,7 @@ import { useParental } from "@/lib/parental";
 import { useActiveKid } from "@/lib/profiles";
 import { useSearch } from "@/lib/search-context";
 import { setSportsSearchOpen } from "@/lib/sports/sports-search-store";
+import { MUSIC_SEARCH_EVENT } from "@/lib/music/hub/styles";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
 import { useSettings } from "@/lib/settings";
 import { usePreviewNavCustomization } from "@/lib/theme-preview";
@@ -125,8 +126,14 @@ export function PrimeRail() {
             <RailButton
               icon={<Search size={24} strokeWidth={2.1} />}
               label={t("Search")}
-              // In Sports the search is the hub's own: games, teams and sports channels.
-              onClick={() => (view === "sports" ? setSportsSearchOpen(true) : setSearchOpen(true))}
+              // In Sports and Music the search is the hub's own.
+              onClick={() =>
+                view === "sports"
+                  ? setSportsSearchOpen(true)
+                  : view === "music"
+                    ? window.dispatchEvent(new Event(MUSIC_SEARCH_EVENT))
+                    : setSearchOpen(true)
+              }
             />
             {voice && (
               <RailButton

@@ -122,14 +122,14 @@ export function SearchOverlay() {
   useEffect(() => {
     const onType = (e: Event) => {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text;
-      // In Sports the top bar's search is the hub's own; it takes the letter instead.
-      if (!text || view === "sports") return;
+      // In Sports and Music the search is the hub's own; it takes the letter instead.
+      if (!text || view === "sports" || view === "music") return;
       setQuery(open ? query + text : text);
       setOpen(true);
     };
     const onVoice = (e: Event) => {
       const text = (e as CustomEvent<{ text?: string }>).detail?.text;
-      if (!text || view === "sports") return;
+      if (!text || view === "sports" || view === "music") return;
       setQuery(text);
       setOpen(true);
     };
