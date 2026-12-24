@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -290,7 +291,30 @@ class MainActivity : AppCompatActivity() {
     override fun onSearchRequested(): Boolean =
         if (onAppPage && startVoiceSearch()) true else super.onSearchRequested()
 
+    /** Asked the first time voice search is used; the speech prompt opens once it is allowed. */
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            openSpeechPrompt()
+        } else {
+            android.widget.Toast.makeText(
+                this,
+                "Voice search needs the microphone. Allow it in Settings > Apps > JL Media Vision > Permissions.",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
+
     private fun startVoiceSearch(): Boolean {
+        // The speech engine checks that the app asking may record audio, and listens for nothing
+        // otherwise: the prompt opened and closed without hearing a word.
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            return true
+        }
+        return openSpeechPrompt()
+    }
+
+    private fun openSpeechPrompt(): Boolean {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search JL Media Vision")
