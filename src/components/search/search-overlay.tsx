@@ -175,8 +175,20 @@ export function SearchOverlay() {
       e.stopPropagation();
       handleModalClose();
     };
+    // The TV app's Back button arrives as "harbor:local-back", never as Escape. Without this the
+    // search stayed open behind the remote after Back, and the next OK on Search found it already
+    // open and never brought the keyboard back: search worked once, then not again. Not capture,
+    // so typing's own Back handling (keyboard-navigation) has already ended typing.
+    const onBack = (e: Event) => {
+      e.preventDefault();
+      handleModalClose();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("harbor:local-back", onBack);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("harbor:local-back", onBack);
+    };
   }, [open, explore.length]);
 
   // Modal Tab trap: cycle input -> actions -> results in DOM order. Native Tab
