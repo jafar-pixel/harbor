@@ -46,7 +46,7 @@ import {
   useYouTubeWeb,
 } from "@/lib/music/youtube-web/auth";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
-import { AddCard, SongCard, TileCard, VideoCard } from "./yt-cards";
+import { AddCard, MixCover, SongCard, TileCard, VideoCard } from "./yt-cards";
 import { cachedSearch } from "./yt-search";
 import { MusicHubSettings } from "./hub-settings";
 import { StationBuilder, typeInto, YouTubeSignIn } from "./yt-overlays";
@@ -243,13 +243,13 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
     const first = mix.songs[0];
     return {
       key: `mix:${style.id}`,
-      eyebrow: t("Fresh mix · updated daily"),
+      eyebrow: t("Fresh mix · updated today"),
       title: t("{style} Daily Mix", { style: style.label }),
       overview: youtube.connected
         ? t("New {style} every day, next to the music you love on YouTube Music.", {
             style: style.label,
           })
-        : t("New {style} every day. Sign in to mix in your own YouTube Music.", {
+        : t("New {style} every day, fresh picks updated daily.", {
             style: style.label,
           }),
       images: youtubeArt(first?.videoId, first?.image),
@@ -298,52 +298,47 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
     </div>
   );
 
-  const radioCards = (all: boolean) => (
-    <>
-      <AddCard label={t("Make my station")} onSelect={() => setBuilding("new")} />
-      {stations.map((st) => (
+  // A flat list, not a fragment: the row gives each card its own cell.
+  const radioCards = (all: boolean, wide = false) => [
+    <AddCard
+      key="add"
+      label={t("Make my station")}
+      wide={wide}
+      onSelect={() => setBuilding("new")}
+    />,
+    ...stations.map((st) => {
+      const first = styleById(st.styles[0] ?? "soul");
+      return (
         <TileCard
           key={st.id}
           kind="radio"
+          wide={wide}
           title={st.name}
           sub={t("Your station")}
-          tint={styleById(st.styles[0] ?? "soul").cover}
-          art={(() => {
-            const first = styleById(st.styles[0] ?? "soul");
-            return { key: `mix:${first.id}`, query: first.mix };
-          })()}
+          tint={first.cover}
+          art={{ key: `mix:${first.id}`, query: first.mix }}
           onSelect={() => playStation(st)}
         />
-      ))}
-      {(all ? MUSIC_STYLES : [style, ...otherStyles.slice(0, 7)]).map((s) => (
-        <TileCard
-          key={s.id}
-          kind="radio"
-          title={`${s.label} ${t("Radio")}`}
-          tint={s.cover}
-          art={{ key: `mix:${s.id}`, query: s.mix }}
-          onSelect={() => playStyleRadio(s)}
-        />
-      ))}
-    </>
-  );
-
-  const signInBanner = !youtube.connected && (
-    <section className="ym-banner" aria-label={t("Your YouTube Music")}>
-      <span className="ym-yt-dot" aria-hidden="true" />
-      <div>
-        <h2>{t("Bring your YouTube Music")}</h2>
-        <p>{t("Sign in to see your playlists, liked songs and the artists you follow.")}</p>
-      </div>
-      <button type="button" className="ym-primary" onClick={() => setSignIn(true)}>
-        {t("Sign in")}
-      </button>
-    </section>
-  );
+      );
+    }),
+    ...(all ? MUSIC_STYLES : [style, ...otherStyles.slice(0, 7)]).map((s) => (
+      <TileCard
+        key={s.id}
+        kind="radio"
+        wide={wide}
+        title={`${s.label} ${t("Radio")}`}
+        tint={s.cover}
+        art={{ key: `mix:${s.id}`, query: s.mix }}
+        onSelect={() => playStyleRadio(s)}
+      />
+    )),
+  ];
 
   const yourMusicRow = youtube.connected && (playlists.length > 0 || liked.length > 0) && (
     <Row
-      title={t("From your YouTube Music")}
+      titleScale={1.35}
+      titleClassName="text-ink font-bold"
+      title={t("Your music")}
       headerDescription={t("Playlists, liked songs and artists you follow")}
       shape="square"
       min={180}
@@ -353,18 +348,21 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
         <TileCard
           title={t("Liked songs")}
           sub={t("{n} songs", { n: liked.length })}
-          tint="#4c1d95"
+          tint={styleById("soul").cover}
+          bare
           image={liked[0]?.image}
           onPreview={songHero(liked[0], liked, 0, t("Liked songs"))}
           onSelect={() => play(liked, 0, t("Liked songs"))}
         />
       )}
-      {playlists.map((p) => (
+      {playlists.map((p, i) => (
         <TileCard
           key={p.id}
           title={p.name}
           sub={t("{n} songs", { n: p.count })}
-          tint={tint}
+          // Each playlist gets its own sleeve colour, so the row reads like a shelf of records.
+          tint={MUSIC_STYLES[(i + 3) % MUSIC_STYLES.length].cover}
+          bare
           image={p.image}
           onSelect={() => playPlaylist(p)}
         />
@@ -374,7 +372,14 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
 
   const songsRow = (title: string, list: HubSong[], key: string, label: string) =>
     list.length > 0 && (
-      <Row title={title} shape="square" min={180} scrollKey={`music:${key}`}>
+      <Row
+        titleScale={1.35}
+        titleClassName="text-ink font-bold"
+        title={title}
+        shape="square"
+        min={180}
+        scrollKey={`music:${key}`}
+      >
         {list.map((s, i) => (
           <SongCard
             key={s.id}
@@ -389,7 +394,14 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
 
   const videosRow = (title: string) =>
     videos.songs.length > 0 && (
-      <Row title={title} shape="landscape" min={300} scrollKey={`music:videos:${style.id}`}>
+      <Row
+        titleScale={1.35}
+        titleClassName="text-ink font-bold"
+        title={title}
+        shape="landscape"
+        min={300}
+        scrollKey={`music:videos:${style.id}`}
+      >
         {videos.songs.map((s, i) => (
           <VideoCard
             key={s.id}
@@ -461,6 +473,17 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
           itemKey={hero.key}
           label={hero.title}
           image={hero.images}
+          art={
+            <div className="ym-sleeve-stage" style={{ ["--ym-glow" as string]: style.tint }}>
+              <span className="ym-sleeve-glow" style={{ background: style.cover }} />
+              <span className="ym-sleeve-disc">
+                <span style={{ background: style.cover }} />
+              </span>
+              <span className="ym-sleeve">
+                <MixCover title={hero.title} color={style.cover} label={hero.images} />
+              </span>
+            </div>
+          }
           eyebrow={hero.eyebrow}
           title={hero.title}
           overview={hero.overview}
@@ -494,7 +517,8 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
       )}
 
       <div className="ym-rows">
-        {(error || mix.error) && <p className="ym-error">{error || mix.error}</p>}
+        {/* Only what the viewer asked for fails out loud; a mix that cannot load just stays empty. */}
+        {error && <p className="ym-error">{error}</p>}
 
         {tab === "home" && (
           <>
@@ -516,19 +540,39 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
                 )}
               </section>
             )}
-            {signInBanner}
             {yourMusicRow}
-            <Row title={t("Your daily mixes")} shape="square" min={180} scrollKey="music:mixes">
-              {[style, ...otherStyles].map((s) => (
-                <TileCard
-                  key={s.id}
-                  title={t("{style} Daily Mix", { style: s.label })}
-                  sub={t("Updated today")}
-                  tint={s.cover}
-                  art={{ key: `mix:${s.id}`, query: s.mix }}
-                  onSelect={() => playMix(s)}
-                />
-              ))}
+            {!yourMusicRow && (
+              <>
+                <Row
+                  titleScale={1.35}
+                  titleClassName="text-ink font-bold"
+                  title={t("Your daily mixes")}
+                  shape="square"
+                  min={180}
+                  scrollKey="music:mixes"
+                >
+                  {[style, ...otherStyles].map((s) => (
+                    <TileCard
+                      key={s.id}
+                      title={t("{style} Daily Mix", { style: s.label })}
+                      sub={t("Updated today")}
+                      tint={s.cover}
+                      art={{ key: `mix:${s.id}`, query: s.mix }}
+                      onSelect={() => playMix(s)}
+                    />
+                  ))}
+                </Row>
+              </>
+            )}
+            <Row
+              titleScale={1.35}
+              titleClassName="text-ink font-bold"
+              title={t("Radio stations")}
+              shape="landscape"
+              min={260}
+              scrollKey="music:radio"
+            >
+              {radioCards(false, true)}
             </Row>
             {songsRow(
               t("Fresh {style}", { style: style.label }),
@@ -536,9 +580,6 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
               `mix:${style.id}`,
               t("{style} Daily Mix", { style: style.label }),
             )}
-            <Row title={t("Radio stations")} shape="square" min={180} scrollKey="music:radio">
-              {radioCards(false)}
-            </Row>
             {videosRow(t("{style} music videos", { style: style.label }))}
           </>
         )}
@@ -587,7 +628,6 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
 
         {tab === "library" && (
           <>
-            {signInBanner}
             {youtube.connected && (
               <div className="ym-grid">
                 {liked.length > 0 && (
@@ -652,6 +692,11 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
               <button type="button" className="ym-secondary" onClick={() => setSettingsOpen(true)}>
                 <Settings2 size={18} /> {t("Music settings")}
               </button>
+              {!youtube.connected && (
+                <button type="button" className="ym-secondary" onClick={() => setSignIn(true)}>
+                  {t("Connect YouTube Music")}
+                </button>
+              )}
               {youtube.connected && (
                 <button type="button" className="ym-secondary" onClick={disconnectYouTubeWeb}>
                   {t("Sign out of YouTube Music")}

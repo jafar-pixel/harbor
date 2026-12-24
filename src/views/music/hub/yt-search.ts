@@ -16,6 +16,18 @@ export function cachedSearch(key: string, query: string): Promise<HubSong[]> {
   return hit;
 }
 
-/** A song's picture without the letterbox bars YouTube's square-ish thumbnails carry. */
-export const songArt = (s: HubSong | undefined): string | null =>
-  s ? (s.videoId ? `https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg` : s.image) : null;
+/**
+ * A song's pictures, sharpest first. Only the 16:9 sizes: YouTube's 4:3 ones carry black bars
+ * that would show inside a round crop.
+ */
+export const songArt = (s: HubSong | undefined): string[] =>
+  !s
+    ? []
+    : s.videoId
+      ? [
+          `https://i.ytimg.com/vi/${s.videoId}/maxresdefault.jpg`,
+          `https://i.ytimg.com/vi/${s.videoId}/mqdefault.jpg`,
+        ]
+      : s.image
+        ? [s.image]
+        : [];

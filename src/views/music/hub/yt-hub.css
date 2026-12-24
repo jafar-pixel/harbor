@@ -1,4 +1,9 @@
 /* The YouTube Music hub (yt-hub.tsx): search first, a Prime-style hero, style chips and rows. */
+/* Music's own accent: the warm orange of the sleeve design, on this page and its layers only. */
+.ym-page,
+.ym-layer {
+  --color-accent: #e8893a;
+}
 .ym-page {
   min-height: 0;
   flex: 1;
@@ -73,14 +78,45 @@
   color: var(--color-ink);
   border-bottom-color: var(--color-accent);
 }
-.ym-hero {
-  margin-top: 12px;
+/* A compact hero, so the styles, your music and the radio share the first screen with it. */
+.ym-hero.prime-hero {
+  height: clamp(300px, 36vh, 400px);
+  margin-top: 4px;
+  background: transparent;
+}
+.ym-hero .prime-shade {
+  background: linear-gradient(90deg, var(--color-canvas) 30%, transparent 62%);
+}
+.ym-hero .prime-copy {
+  top: 50%;
+  bottom: auto;
+  max-width: min(50%, 720px);
+  gap: 12px;
+  transform: translateY(-50%);
+  animation: none;
+}
+.ym-hero .prime-eyebrow {
+  color: var(--color-accent);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.ym-hero .prime-copy h2 {
+  font-family: var(--font-display, serif);
+  font-size: clamp(36px, 3.6vw, 64px);
+  font-weight: 700;
+  line-height: 1.02;
+}
+.ym-hero .prime-overview {
+  color: rgb(255 255 255 / 0.85);
+  font-size: 18px;
 }
 .ym-rows {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 24px clamp(24px, 4vw, 64px) 0;
+  gap: 22px;
+  padding: 8px clamp(24px, 4vw, 64px) 0;
 }
 .ym-chips {
   display: flex;
@@ -195,40 +231,41 @@
 .ym-cover {
   container-type: inline-size;
 }
+/* The sleeve's colour runs dark to bright, so the same colour reads as a gradient. */
+.ym-cover::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(200deg, rgb(255 255 255 / 0.22), transparent 45%, rgb(0 0 0 / 0.32));
+  content: "";
+}
+/* A big round photo in the top corner, like the artist shot on a record sleeve. Until the
+   artwork arrives it is a dark disc, so the cover never jumps. */
 .ym-vinyl {
   position: absolute;
-  top: -18%;
-  right: -18%;
-  width: 84%;
+  top: -14%;
+  right: -13%;
+  width: 80%;
   aspect-ratio: 1;
+  overflow: hidden;
   border-radius: 50%;
-  background: radial-gradient(
-    circle closest-side,
-    #0d0a10 0 58%,
-    #120d16 58% 80%,
-    #2a1d33 80% 100%
-  );
+  background: radial-gradient(circle closest-side, #0d0a10 0 62%, #1a1220 62% 100%);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.35);
 }
-/* The real artwork sits in the record's centre like its label, the grooves around it. */
 .ym-vinyl img {
-  position: absolute;
-  inset: 21%;
-  width: 58%;
-  height: 58%;
-  border-radius: 50%;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35);
 }
 .ym-cover-title {
   position: absolute;
-  inset: auto 30% 9% 9%;
+  inset: auto 9% 9% 9%;
   color: #fff4e8;
   font-family: var(--font-display, serif);
   font-size: 14cqi;
-  text-shadow: 0 2px 12px rgb(0 0 0 / 0.35);
+  text-shadow: 0 2px 16px rgb(0 0 0 / 0.55);
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 4;
   overflow: hidden;
   font-weight: 600;
   line-height: 0.98;
@@ -529,4 +566,177 @@
   .ym-art {
     transition: none;
   }
+}
+
+/* Make my station's artists: round photos with the accent ring, and a dashed one to add. */
+.ym-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  margin-top: 18px;
+}
+.ym-face {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 132px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.ym-face-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  overflow: hidden;
+  border: 4px solid #0b1117;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #e8893a;
+  color: #fff4e8;
+  font-family: var(--font-display, serif);
+  font-size: 44px;
+  font-weight: 600;
+  transition: transform 160ms ease;
+}
+.ym-face-ring img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ym-face.is-add .ym-face-ring {
+  border: 2px dashed #e8893a;
+  background: none;
+  box-shadow: none;
+  color: #e8893a;
+}
+.ym-face-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ym-face.is-add .ym-face-name {
+  color: #e8893a;
+}
+.ym-face-x {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.55);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+.ym-face:hover .ym-face-ring,
+.ym-face:focus-visible .ym-face-ring {
+  transform: scale(1.06);
+}
+.ym-face:not(.is-add):hover .ym-face-x,
+.ym-face:not(.is-add):focus-visible .ym-face-x {
+  opacity: 1;
+}
+.ym-face:focus-visible {
+  outline: none;
+}
+.ym-face:focus-visible .ym-face-name {
+  text-decoration: underline;
+}
+
+/* Wide radio cards on Home: the sleeve with "RADIO" and the name at the top left. */
+.ym-card.is-station .ym-art {
+  aspect-ratio: 2.2;
+}
+.ym-card.is-station .ym-cover-title {
+  inset: 34% 8% auto 8%;
+  font-size: 9cqi;
+  -webkit-line-clamp: 2;
+}
+.ym-card.is-station .ym-cover .ym-tile-kicker {
+  top: 14%;
+  left: 8%;
+}
+
+/* Home hero: the mix's sleeve tilted on the right, its record sliding out behind it. */
+.prime-art-slot {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(50%, 860px);
+  pointer-events: none;
+}
+.ym-sleeve-stage {
+  position: absolute;
+  inset: 0;
+  animation: ym-sleeve-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.ym-sleeve-glow {
+  position: absolute;
+  top: 14%;
+  right: 4%;
+  width: 46%;
+  aspect-ratio: 1.05;
+  border-radius: 18px;
+  filter: blur(26px);
+  opacity: 0.55;
+  transform: rotate(6deg);
+}
+.ym-sleeve-disc {
+  position: absolute;
+  top: 14%;
+  left: 38%;
+  display: grid;
+  place-items: center;
+  width: min(22vw, 300px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle closest-side,
+    transparent 0 30%,
+    #0d0a10 30% 64%,
+    #1a1220 64% 70%,
+    #0d0a10 70% 100%
+  );
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.5);
+}
+.ym-sleeve-disc > span {
+  width: 30%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.ym-sleeve {
+  position: absolute;
+  top: 8%;
+  left: 12%;
+  width: min(19vw, 270px);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  transform: rotate(-8deg);
+}
+.ym-sleeve .ym-art {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+}
+@keyframes ym-sleeve-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ym-sleeve-stage {
+    animation: none;
+  }
+}
+.ym-card.is-station .ym-cover-title br {
+  display: none;
 }

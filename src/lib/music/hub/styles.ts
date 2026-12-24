@@ -17,7 +17,7 @@ export type MusicStyle = {
   videos: string;
   /** Card colour while artwork loads. */
   tint: string;
-  /** The mix cover's colour: bright enough to read as a record sleeve, dark enough for cream type. */
+  /** The mix cover's sleeve: a two-colour gradient, bright but dark enough for cream type. */
   cover: string;
 };
 
@@ -40,21 +40,27 @@ const style = (
 });
 
 export const MUSIC_STYLES: MusicStyle[] = [
-  style("hip-hop", "Hip-Hop", "hip hop", "#7c2d12", "#c2410c"),
-  style("rnb", "R&B", "r&b", "#831843", "#be185d"),
-  style("jazz", "Jazz", "jazz", "#1f2937", "#b45309"),
-  style("gospel", "Gospel", "gospel", "#1e3a5f", "#2563eb"),
-  style("soul", "Soul", "soul", "#4c1d95", "#7c3aed"),
-  style("neo-soul", "Neo-Soul", "neo soul", "#5b2148", "#a21caf"),
-  style("reggae", "Reggae", "reggae", "#14532d", "#15803d"),
-  style("afrobeats", "Afrobeats", "afrobeats", "#713f12", "#a16207"),
-  style("blues", "Blues", "blues", "#1e40af", "#1d4ed8"),
-  style("funk", "Funk", "funk", "#7e22ce", "#9333ea"),
-  style("latin", "Latin", "latin", "#9a3412", "#dc2626"),
-  style("rock", "Rock", "rock", "#3f3f46", "#52525b"),
-  style("pop", "Pop", "pop", "#be123c", "#e11d48"),
-  style("country", "Country", "country", "#78350f", "#92400e"),
-  style("house", "House", "house music", "#0e7490", "#0e7490"),
+  style("hip-hop", "Hip-Hop", "hip hop", "#7c2d12", "linear-gradient(135deg, #b91c1c, #f97316)"),
+  style("rnb", "R&B", "r&b", "#831843", "linear-gradient(135deg, #6d28d9, #ec4899)"),
+  style("jazz", "Jazz", "jazz", "#1f2937", "linear-gradient(135deg, #78350f, #d97706)"),
+  style("gospel", "Gospel", "gospel", "#1e3a5f", "linear-gradient(135deg, #3730a3, #06b6d4)"),
+  style("soul", "Soul", "soul", "#4c1d95", "linear-gradient(135deg, #4c1d95, #a855f7)"),
+  style("neo-soul", "Neo-Soul", "neo soul", "#5b2148", "linear-gradient(135deg, #86198f, #f472b6)"),
+  style("reggae", "Reggae", "reggae", "#14532d", "linear-gradient(135deg, #14532d, #84cc16)"),
+  style(
+    "afrobeats",
+    "Afrobeats",
+    "afrobeats",
+    "#713f12",
+    "linear-gradient(135deg, #c2410c, #facc15)",
+  ),
+  style("blues", "Blues", "blues", "#1e40af", "linear-gradient(135deg, #1e3a8a, #3b82f6)"),
+  style("funk", "Funk", "funk", "#7e22ce", "linear-gradient(135deg, #7e22ce, #f43f5e)"),
+  style("latin", "Latin", "latin", "#9a3412", "linear-gradient(135deg, #be123c, #fb923c)"),
+  style("rock", "Rock", "rock", "#3f3f46", "linear-gradient(135deg, #18181b, #71717a)"),
+  style("pop", "Pop", "pop", "#be123c", "linear-gradient(135deg, #db2777, #fb7185)"),
+  style("country", "Country", "country", "#78350f", "linear-gradient(135deg, #78350f, #f59e0b)"),
+  style("house", "House", "house music", "#0e7490", "linear-gradient(135deg, #155e75, #22d3ee)"),
 ];
 
 /** The rail's Search on the Music page asks the hub to put the keyboard on its own search box. */

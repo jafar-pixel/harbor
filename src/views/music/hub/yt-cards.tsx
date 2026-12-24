@@ -98,6 +98,20 @@ export function VideoCard({
   );
 }
 
+// "R&B Daily Mix" sets as "R&B" over "Daily Mix", the way the sleeve design lays it out.
+const coverLines = (title: string): ReactNode => {
+  const m = /^(.+?)\s+(Daily Mix|Radio)$/.exec(title);
+  return m ? (
+    <>
+      {m[1]}
+      <br />
+      {m[2]}
+    </>
+  ) : (
+    title
+  );
+};
+
 /**
  * A mix's sleeve when it has no artwork of its own: a solid colour, a record peeking out of the
  * top corner and the name in large type, like a vinyl cover.
@@ -107,23 +121,37 @@ export function MixCover({
   color,
   kicker,
   label,
+  disc = true,
 }: {
-  title: string;
+  title?: string;
+  /** The round photo; wide radio cards leave it out. */
+  disc?: boolean;
   color: string;
   kicker?: ReactNode;
-  /** Real artwork from the mix, set in the record's centre like its label. */
-  label?: string | null;
+  /** Real artwork from the mix, sharpest first, shown in the round photo. */
+  label?: string[];
 }) {
-  const [failed, setFailed] = useState(false);
+  const [tried, setTried] = useState(0);
+  const src = label?.[tried];
   return (
     <span className="ym-art ym-cover" style={{ background: color }} aria-hidden="true">
-      <span className="ym-vinyl">
-        {label && !failed && (
-          <img src={label} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
-        )}
-      </span>
+      {disc && (
+        <span className="ym-vinyl">
+          {src && (
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              // YouTube answers a missing large size with a grey 120px placeholder, not an error.
+              onLoad={(e) => e.currentTarget.naturalWidth < 200 && setTried((n) => n + 1)}
+              onError={() => setTried((n) => n + 1)}
+            />
+          )}
+        </span>
+      )}
       {kicker && <span className="ym-tile-kicker">{kicker}</span>}
-      <span className="ym-cover-title">{title}</span>
+      {title && <span className="ym-cover-title">{coverLines(title)}</span>}
     </span>
   );
 }
@@ -137,6 +165,8 @@ export function TileCard({
   kind = "tile",
   round = false,
   art,
+  bare = false,
+  wide = false,
   onPreview,
   onSelect,
 }: {
@@ -148,17 +178,21 @@ export function TileCard({
   round?: boolean;
   /** The search whose first song lends its artwork to the cover, fetched once the card is near. */
   art?: { key: string; query: string };
+  /** Only the sleeve and its photo: the name stays under the card (your YouTube Music). */
+  bare?: boolean;
+  /** A wide radio card: the sleeve and its name, no photo (the home Radio stations row). */
+  wide?: boolean;
   onPreview?: () => void;
   onSelect: () => void;
 }) {
   const t = useT();
   const ref = useRef<HTMLButtonElement>(null);
   const near = useInViewport(ref);
-  const [label, setLabel] = useState<string | null>(null);
+  const [label, setLabel] = useState<string[]>([]);
   const artKey = art?.key;
   const artQuery = art?.query;
   useEffect(() => {
-    if (image || !near || !artKey || !artQuery) return;
+    if (image || wide || !near || !artKey || !artQuery) return;
     let live = true;
     cachedSearch(artKey, artQuery)
       .then((songs) => live && setLabel(songArt(songs[0])))
@@ -166,35 +200,32 @@ export function TileCard({
     return () => {
       live = false;
     };
-  }, [image, near, artKey, artQuery]);
+  }, [image, wide, near, artKey, artQuery]);
   return (
     <button
       ref={ref}
       type="button"
-      className={`ym-card is-square ym-tile${round ? " is-round" : ""}`}
+      className={`ym-card ym-tile ${wide ? "is-station" : "is-square"}${round ? " is-round" : ""}`}
       aria-label={sub ? `${title} · ${sub}` : title}
       onFocus={onPreview}
       onMouseEnter={onPreview}
       onClick={onSelect}
     >
-      {image ? (
-        <Art srcs={[image]} tint={tint} />
-      ) : (
-        <MixCover
-          title={title}
-          color={tint}
-          label={label}
-          kicker={
-            kind === "radio" ? (
-              <>
-                <Radio size={14} /> {t("Radio")}
-              </>
-            ) : undefined
-          }
-        />
-      )}
-      <span className="ym-card-title">{title}</span>
-      {sub && <span className="ym-card-sub">{sub}</span>}
+      <MixCover
+        title={bare ? undefined : title}
+        color={tint}
+        disc={!wide}
+        label={image ? [image] : label}
+        kicker={
+          kind === "radio" ? (
+            <>
+              <Radio size={14} /> {t("Radio")}
+            </>
+          ) : undefined
+        }
+      />
+      {!wide && <span className="ym-card-title">{title}</span>}
+      {!wide && sub && <span className="ym-card-sub">{sub}</span>}
     </button>
   );
 }
@@ -204,13 +235,19 @@ export function AddCard({
   label,
   onSelect,
   icon,
+  wide = false,
 }: {
   label: string;
   onSelect: () => void;
   icon?: ReactNode;
+  wide?: boolean;
 }) {
   return (
-    <button type="button" className="ym-card is-square ym-add" onClick={onSelect}>
+    <button
+      type="button"
+      className={`ym-card ym-add ${wide ? "is-station" : "is-square"}`}
+      onClick={onSelect}
+    >
       <span className="ym-art">
         {icon ?? <Plus size={34} aria-hidden="true" />}
         <span>{label}</span>

@@ -12,6 +12,7 @@ import {
   type Station,
 } from "@/lib/music/hub/styles";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
+import { cachedSearch, songArt } from "./yt-search";
 
 /**
  * A full-screen layer of the Music hub: the remote stays inside it, and Back or Escape closes
@@ -122,6 +123,60 @@ export function YouTubeSignIn({
   );
 }
 
+// Jazz, R&B, Soul, Reggae, Gospel, Afrobeats: neighbours never share a colour while photos load.
+const FACE_COLORS = [2, 1, 4, 6, 3, 7];
+
+/** A chosen artist as a round photo from their music; selecting it takes them off the station. */
+function ArtistFace({
+  name,
+  index,
+  label,
+  onRemove,
+}: {
+  name: string;
+  index: number;
+  label: string;
+  onRemove: () => void;
+}) {
+  const [srcs, setSrcs] = useState<string[]>([]);
+  const [tried, setTried] = useState(0);
+  useEffect(() => {
+    let live = true;
+    cachedSearch(`artist:${name.toLowerCase()}`, `${name} official music video`)
+      .then((songs) => live && setSrcs(songArt(songs[0])))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [name]);
+  const src = srcs[tried];
+  return (
+    <button type="button" className="ym-face" aria-label={label} onClick={onRemove}>
+      <span
+        className="ym-face-ring"
+        style={{ background: MUSIC_STYLES[FACE_COLORS[index % FACE_COLORS.length]].cover }}
+        aria-hidden="true"
+      >
+        {src ? (
+          <img
+            src={src}
+            alt=""
+            decoding="async"
+            onLoad={(e) => e.currentTarget.naturalWidth < 200 && setTried((n) => n + 1)}
+            onError={() => setTried((n) => n + 1)}
+          />
+        ) : (
+          name.slice(0, 1).toUpperCase()
+        )}
+        <span className="ym-face-x">
+          <X size={16} />
+        </span>
+      </span>
+      <span className="ym-face-name">{name}</span>
+    </button>
+  );
+}
+
 /** Make my station: up to three styles, a few artists, and how much new music to mix in. */
 export function StationBuilder({
   initial,
@@ -204,7 +259,7 @@ export function StationBuilder({
 
         <section aria-labelledby="ym-st-artists">
           <h3 id="ym-st-artists">
-            {t("2. Artists")} <span>{t("(type or say a name)")}</span>
+            {t("2. Artists")} <span>{t("(search or say a name)")}</span>
           </h3>
           <form className="ym-artist-add" onSubmit={addArtist}>
             <label className="sr-only" htmlFor="ym-st-artist">
@@ -236,22 +291,32 @@ export function StationBuilder({
               </button>
             )}
           </form>
-          {artists.length > 0 && (
-            <div className="ym-chips is-wrap">
-              {artists.map((a) => (
-                <button
-                  key={a}
-                  type="button"
-                  className="ym-chip"
-                  aria-pressed="true"
-                  aria-label={t("Remove {name}", { name: a })}
-                  onClick={() => setArtists(artists.filter((x) => x !== a))}
-                >
-                  {a} <X size={16} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="ym-faces">
+            <button
+              type="button"
+              className="ym-face is-add"
+              onClick={() => {
+                if (voice) {
+                  listening.current = true;
+                  startTvVoiceSearch();
+                } else typeInto(artistInput.current);
+              }}
+            >
+              <span className="ym-face-ring" aria-hidden="true">
+                {voice ? <Mic size={28} /> : <Plus size={28} />}
+              </span>
+              <span className="ym-face-name">{t("Add artist")}</span>
+            </button>
+            {artists.map((a, i) => (
+              <ArtistFace
+                key={a}
+                name={a}
+                index={i}
+                label={t("Remove {name}", { name: a })}
+                onRemove={() => setArtists(artists.filter((x) => x !== a))}
+              />
+            ))}
+          </div>
         </section>
 
         <section aria-labelledby="ym-st-mix" className="ym-builder-mix">
