@@ -21,6 +21,7 @@ export function PrimeHero({
   className = "",
   trailerSlot,
   trailerPlaying = false,
+  art,
 }: {
   /** Changes when the item changes, so the picture and copy fade in again. */
   itemKey: string;
@@ -41,6 +42,8 @@ export function PrimeHero({
   /** Where the muted trailer plays (use-hero-trailer.ts), and whether it has frames yet. */
   trailerSlot?: RefObject<HTMLDivElement | null>;
   trailerPlaying?: boolean;
+  /** A drawn picture (e.g. Music's record sleeve) shown on the right in place of a photo. */
+  art?: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   useStickyRoom(ref);
@@ -68,7 +71,11 @@ export function PrimeHero({
       // Down from the hero's buttons goes to the first row, not the nearest stray control.
       data-tv-hero-zone
     >
-      {picture ? (
+      {art ? (
+        <div className="prime-art-slot" key={itemKey} aria-hidden="true">
+          {art}
+        </div>
+      ) : picture ? (
         layers.map((layer, i) => (
           <img
             key={layer.key}

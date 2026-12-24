@@ -1,113 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { Headphones, Music2, Pause, Play, Plus, Trash2 } from "lucide-react";
+import { Music2, Pause, Play, Plus, Trash2 } from "lucide-react";
 import { useT } from "@/lib/i18n";
-import { MUSIC_TAB_EVENT, takeMusicTabRequest, useSongInbox } from "@/lib/music/social/inbox";
+import { MUSIC_TAB_EVENT, takeMusicTabRequest } from "@/lib/music/social/inbox";
 import { MusicOtherDevices } from "@/components/music/music-other-devices";
-import { MusicDj } from "./music/music-dj";
-import { AutomixView } from "./music/automix/automix-view";
-import { DjStudio } from "./music/studio/studio-view";
-import { MusicFriends } from "./music/music-friends";
-import { MusicLounge } from "./music/music-lounge";
-import { MusicMoods } from "./music/music-moods";
-import { MusicSpotify } from "./music/music-spotify";
-import { MusicHub } from "./music/hub/music-hub";
+import { YouTubeMusicHub } from "./music/hub/yt-hub";
 
 type Track = { id: string; title: string; url: string; local: boolean };
 
-type WebMusicTab =
-  | "forYou"
-  | "dj"
-  | "studio"
-  | "lounge"
-  | "friends"
-  | "spotify"
-  | "playlists"
-  | "moods"
-  | "files";
-
-const WEB_TABS: { id: WebMusicTab; label: string }[] = [
-  { id: "forYou", label: "Music Hub" },
-  { id: "dj", label: "music.tab.dj" },
-  { id: "studio", label: "DJ Studio" },
-  { id: "lounge", label: "music.tab.lounge" },
-  { id: "friends", label: "music.tab.friends" },
-  { id: "spotify", label: "Spotify" },
-  { id: "playlists", label: "Integrated Automix" },
-  { id: "moods", label: "music.tab.moods" },
-  { id: "files", label: "Your files" },
-];
-
 /**
- * The Music Hub in the browser: the AI DJ, Listening Lounge, friends, moods and styles run on
- * YouTube embeds and the JL account; native sources stay in the desktop app.
+ * The Music page on every device: the YouTube Music hub (search, styles, radio, videos and the
+ * listener's own library), with files on this device under its Library.
  */
 export function MusicView({ active }: { active: boolean; shellBackAvailable?: boolean }) {
-  const t = useT();
-  const [tab, setTab] = useState<WebMusicTab>("forYou");
-  const inbox = useSongInbox();
-
-  // A song toast or an invite can ask for a tab.
+  // Older requests for a tab (song toasts, invites) still land on the page; the hub opens on Home.
   useEffect(() => {
-    const receive = () => {
-      const wanted = takeMusicTabRequest();
-      if (wanted === "library") setTab("files");
-      else if (WEB_TABS.some((w) => w.id === wanted)) setTab(wanted as WebMusicTab);
-    };
-    receive();
-    window.addEventListener(MUSIC_TAB_EVENT, receive);
-    return () => window.removeEventListener(MUSIC_TAB_EVENT, receive);
+    const drop = () => void takeMusicTabRequest();
+    drop();
+    window.addEventListener(MUSIC_TAB_EVENT, drop);
+    return () => window.removeEventListener(MUSIC_TAB_EVENT, drop);
   }, []);
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto px-5 pb-10 pt-6 text-ink sm:px-8">
-      <div
-        className={`mx-auto flex w-full flex-col gap-6 ${tab === "studio" ? "max-w-[1800px]" : "max-w-6xl"}`}
-      >
-        <header className="flex items-center gap-3">
-          <Headphones className="text-accent" size={28} />
-          <h1 className="font-display text-3xl">{t("Music")}</h1>
-        </header>
-        <MusicOtherDevices />
-        <div
-          role="tablist"
-          aria-label={t("Music")}
-          className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]"
-        >
-          {WEB_TABS.map((w) => {
-            const unread = w.id === "friends" ? inbox.unread : 0;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === w.id}
-                onClick={() => setTab(w.id)}
-                className={`flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
-                  tab === w.id
-                    ? "border-ink bg-ink text-canvas"
-                    : "border-edge-soft bg-elevated text-ink-muted"
-                }`}
-              >
-                {t(w.label)}
-                {unread > 0 && (
-                  <span className="rounded-full bg-accent px-1.5 text-xs text-canvas">
-                    {unread}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-        {tab === "forYou" && <MusicHub active={active} onStudio={() => setTab("studio")} />}
-        <MusicDj visible={active && tab === "dj"} />
-        {tab === "studio" && <DjStudio />}
-        {tab === "playlists" && <AutomixView active={active} />}
-        <MusicLounge visible={active && tab === "lounge"} />
-        {tab === "friends" && <MusicFriends active={active} />}
-        {tab === "spotify" && <MusicSpotify active={active} />}
-        {tab === "moods" && <MusicMoods />}
-        {tab === "files" && <WebMusicFiles active={active} />}
-      </div>
+    <main className="ym-page">
+      <MusicOtherDevices />
+      <YouTubeMusicHub active={active} files={<WebMusicFiles active={active} />} />
     </main>
   );
 }
