@@ -4,16 +4,37 @@
 .ym-layer {
   --color-accent: #e8893a;
 }
+/* Like Movies and Shows: search, tabs and the hero stay put; only the rows below them scroll. */
 .ym-page {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--color-ink);
+}
+.ym-page > * {
+  flex: none;
+}
+.ym-page > .ym-hub {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.ym-hub > * {
+  flex: none;
+}
+.ym-hub > .ym-rows {
   min-height: 0;
   flex: 1;
   overflow-y: auto;
-  color: var(--color-ink);
-}
-.ym-hub {
-  display: flex;
-  flex-direction: column;
   padding-bottom: 96px;
+  scroll-padding-top: 16px;
+}
+/* The hero never scrolls here, so it does not need the shared hero's pinning. */
+.ym-hero.prime-hero.is-sticky {
+  position: relative;
 }
 .ym-search {
   display: flex;

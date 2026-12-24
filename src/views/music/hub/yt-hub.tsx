@@ -540,6 +540,13 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
                 )}
               </section>
             )}
+            {songsRow(
+              t("Fresh {style}", { style: style.label }),
+              mix.songs,
+              `mix:${style.id}`,
+              t("{style} Daily Mix", { style: style.label }),
+            )}
+            {videosRow(t("{style} music videos", { style: style.label }))}
             {yourMusicRow}
             {!yourMusicRow && (
               <>
@@ -574,13 +581,6 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
             >
               {radioCards(false, true)}
             </Row>
-            {songsRow(
-              t("Fresh {style}", { style: style.label }),
-              mix.songs,
-              `mix:${style.id}`,
-              t("{style} Daily Mix", { style: style.label }),
-            )}
-            {videosRow(t("{style} music videos", { style: style.label }))}
           </>
         )}
 

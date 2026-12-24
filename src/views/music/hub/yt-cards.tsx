@@ -103,8 +103,7 @@ const coverLines = (title: string): ReactNode => {
   const m = /^(.+?)\s+(Daily Mix|Radio)$/.exec(title);
   return m ? (
     <>
-      {m[1]}
-      <br />
+      {m[1]} <br />
       {m[2]}
     </>
   ) : (
