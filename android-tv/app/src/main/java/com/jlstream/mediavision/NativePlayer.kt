@@ -482,6 +482,57 @@ class NativePlayer(
 
     private var serverWav: ByteArray? = null
 
+    private val audioManager by lazy {
+        activity.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+    }
+    private var audioWatch: android.media.AudioDeviceCallback? = null
+
+    /**
+     * A USB microphone that also has a headphone jack (Karaoke's mic) shows up as a speaker too,
+     * and Android then sends all sound to it: the TV went silent and the player could spin
+     * waiting on it. When a USB output belongs to a microphone, sound goes to the TV instead.
+     * A USB sound card with no microphone (chosen on purpose) is left alone. Checked again when
+     * something is plugged in or unplugged.
+     */
+    private fun keepSoundOnTv(p: ExoPlayer) {
+        val apply = { if (player === p || player == null) p.setPreferredAudioDevice(tvOutput()) }
+        apply()
+        audioWatch?.let { audioManager.unregisterAudioDeviceCallback(it) }
+        audioWatch = object : android.media.AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>?) = apply()
+            override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>?) = apply()
+        }.also { audioManager.registerAudioDeviceCallback(it, handler) }
+    }
+
+    /** The TV's own output when a USB microphone would take the sound; null: Android's choice. */
+    private fun tvOutput(): android.media.AudioDeviceInfo? {
+        val usb = setOf(
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+            android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+            android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY,
+        )
+        val mics = audioManager.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS)
+            .filter { it.type in usb }
+            .map { it.productName?.toString().orEmpty() }
+            .toSet()
+        val outputs = audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+        val micTakesSound = outputs.any { it.type in usb && it.productName?.toString().orEmpty() in mics }
+        if (!micTakesSound) return null
+        // HDMI, HDMI ARC, HDMI eARC (29), then Bluetooth, optical/line and the built-in speaker.
+        val order = listOf(
+            android.media.AudioDeviceInfo.TYPE_HDMI,
+            android.media.AudioDeviceInfo.TYPE_HDMI_ARC,
+            29,
+            android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            android.media.AudioDeviceInfo.TYPE_LINE_DIGITAL,
+            android.media.AudioDeviceInfo.TYPE_LINE_ANALOG,
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+        )
+        val pick = order.firstNotNullOfOrNull { type -> outputs.firstOrNull { it.type == type } }
+        Log.i("JLPlayer", "USB microphone would take the sound; playing on ${pick?.type ?: "Android's choice"}")
+        return pick
+    }
+
     /** Identify song asked for by the page (voice), as the bar's button does. */
     fun identifySongFromPage() = identifySong()
 
@@ -597,6 +648,7 @@ class NativePlayer(
             .setSeekBackIncrementMs(SEEK_STEP_MS)
             .setSeekForwardIncrementMs(SEEK_STEP_MS)
             .build()
+        keepSoundOnTv(p)
         p.setVideoChangeFrameRateStrategy(
             if (options.matchFrameRate) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
             else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF,
@@ -845,6 +897,8 @@ class NativePlayer(
     fun release() {
         closeMenu()
         handler.removeCallbacks(positionTick)
+        audioWatch?.let { audioManager.unregisterAudioDeviceCallback(it) }
+        audioWatch = null
         view.player = null
         player?.removeListener(listener)
         player?.release()
