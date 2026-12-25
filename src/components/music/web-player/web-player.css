@@ -367,9 +367,18 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--wp-queue-w);
   overflow: hidden;
-  background: rgba(8, 12, 24, 0.55);
-  backdrop-filter: blur(50px) saturate(1.5);
-  -webkit-backdrop-filter: blur(50px) saturate(1.5);
+  isolation: isolate;
+  /* Solid: the page behind never shows through. The song's art tints it, like a theatre. */
+  background: #06080e;
+}
+.wp-full::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(120% 90% at 30% 20%, transparent 0%, rgb(6 8 14 / 0.55) 55%, #06080e 100%),
+    linear-gradient(180deg, rgb(6 8 14 / 0.1) 0%, rgb(6 8 14 / 0.85) 100%);
 }
 .wp-full-glow {
   position: absolute;
@@ -377,9 +386,9 @@
   width: 120%;
   height: 120%;
   object-fit: cover;
-  filter: blur(80px) saturate(1.4);
-  opacity: 0.55;
-  z-index: -1;
+  filter: blur(90px) saturate(1.5) brightness(0.7);
+  opacity: 0.7;
+  z-index: -2;
 }
 .wp-full-close {
   position: absolute;
@@ -490,6 +499,13 @@
   backdrop-filter: blur(40px) saturate(1.6);
   -webkit-backdrop-filter: blur(40px) saturate(1.6);
   border-left: 1px solid var(--wp-edge);
+}
+/* Beside the full player the queue is a solid panel, not glass over the page. */
+.wp-full .wp-queue[data-docked="true"] {
+  background: rgb(12 15 24 / 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-left-color: rgb(255 255 255 / 0.08);
 }
 .wp-queue[data-docked="false"] {
   position: fixed;
@@ -742,4 +758,65 @@ body:has(.wp-root[data-shown="true"][data-view="mini"]) .env-fab {
   .wp-drop-done {
     animation: none;
   }
+}
+
+/* ---- Full screen video (Theater in web-player.tsx) ------------------------------------------ */
+.wp-full-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+}
+.wp-root[data-theater="true"] .wp-stage {
+  z-index: 90;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  box-shadow: none;
+  background: #000;
+}
+.wp-theater {
+  position: fixed;
+  inset: 0;
+  z-index: 91;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 32px clamp(24px, 4vw, 64px);
+  box-sizing: border-box;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0.7) 0%, transparent 22%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.8) 0%, transparent 32%);
+  transition: opacity 0.4s ease;
+}
+.wp-theater[data-awake="false"] {
+  opacity: 0;
+  cursor: none;
+}
+.wp-theater-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.wp-theater-title {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 34px);
+  font-weight: 700;
+}
+.wp-theater-artist {
+  margin: 4px 0 0;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 18px;
+}
+.wp-theater-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.wp-theater .wp-progress {
+  width: 100%;
 }

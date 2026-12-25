@@ -12,6 +12,7 @@ import { PrimeHero } from "@/components/prime/prime-hero";
 import { useSettled } from "@/components/prime/use-settled";
 import { Row } from "@/components/row";
 import { useT } from "@/lib/i18n";
+import { useProfiles } from "@/lib/profiles";
 import { SEARCH_TYPE_EVENT, VOICE_SEARCH_EVENT } from "@/lib/keyboard-navigation";
 import {
   hubPlaylistSongs,
@@ -43,6 +44,7 @@ import { playTracks, setPlayerView } from "@/lib/music/player/store";
 import {
   connectYouTubeWeb,
   disconnectYouTubeWeb,
+  takeYouTubeConnectAsk,
   useYouTubeWeb,
 } from "@/lib/music/youtube-web/auth";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
@@ -50,6 +52,7 @@ import { AddCard, MixCover, SongCard, TileCard, VideoCard } from "./yt-cards";
 import { cachedSearch } from "./yt-search";
 import { MusicHubSettings } from "./hub-settings";
 import { StationBuilder, typeInto, YouTubeSignIn } from "./yt-overlays";
+import { useYouTubePairing } from "./yt-pairing";
 import "./yt-hub.css";
 
 type Tab = "home" | "styles" | "radio" | "videos" | "library";
@@ -110,6 +113,16 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
   const style = styleById(styleId);
   const mix = useStyleSongs(active, `mix:${style.id}`, style.mix);
   const videos = useStyleSongs(active, `videos:${style.id}`, style.videos);
+  // NPR's Tiny Desk concerts in this style, on the Videos tab.
+  const tinyDeskAll = useStyleSongs(
+    active && tab === "videos",
+    `tinydesk:${style.id}`,
+    `NPR Music Tiny Desk Concert ${style.label}`,
+  );
+  const tinyDesk = useMemo(
+    () => tinyDeskAll.songs.filter((s) => /tiny\s*desk/i.test(s.title)),
+    [tinyDeskAll.songs],
+  );
   const [library, setLibrary] = useState<HubLibrary | null>(null);
   const [stations, setStations] = useState<Station[]>(readStations);
   const [building, setBuilding] = useState<Station | "new" | null>(null);
@@ -122,6 +135,13 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
   const searchRun = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const voice = useMemo(tvVoiceSearchAvailable, []);
+  const profileName = useProfiles().activeProfile?.name ?? "";
+  const pairing = useYouTubePairing(signIn, youtube.profile, profileName);
+
+  // The web app's /music/connect link (without a TV's pairing) opens the sign in here.
+  useEffect(() => {
+    if (active && takeYouTubeConnectAsk()) setSignIn(true);
+  }, [active]);
 
   // First visit without YouTube: offer the sign-in once. It never blocks the music.
   useEffect(() => {
@@ -146,7 +166,7 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
     return () => {
       live = false;
     };
-  }, [active, youtube.connected]);
+  }, [active, youtube.connected, youtube.profile]);
 
   const pickStyle = (s: MusicStyle) => {
     setStyleId(s.id);
@@ -606,20 +626,43 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
         {tab === "videos" && (
           <>
             {styleChips}
-            {videos.songs.length > 0 ? (
-              <div className="ym-grid is-wide">
-                {videos.songs.map((s, i) => (
+            {tinyDesk.length > 0 && (
+              <Row
+                titleScale={1.35}
+                titleClassName="text-ink font-bold"
+                title={t("Tiny Desk Concerts")}
+                shape="landscape"
+                min={300}
+                scrollKey={`music:tinydesk:${style.id}`}
+              >
+                {tinyDesk.map((s, i) => (
                   <VideoCard
                     key={s.id}
                     song={s}
                     tint={tint}
-                    onPreview={songHero(s, videos.songs, i, t("Music videos"), true)}
-                    onSelect={() =>
-                      play(videos.songs, i, t("{style} videos", { style: style.label }), true)
-                    }
+                    onPreview={songHero(s, tinyDesk, i, t("Tiny Desk Concerts"), true)}
+                    onSelect={() => play(tinyDesk, i, t("Tiny Desk Concerts"), true)}
                   />
                 ))}
-              </div>
+              </Row>
+            )}
+            {videos.songs.length > 0 ? (
+              <section className="ym-section" aria-label={t("Music videos")}>
+                <h2>{t("{style} music videos", { style: style.label })}</h2>
+                <div className="ym-grid is-wide">
+                  {videos.songs.map((s, i) => (
+                    <VideoCard
+                      key={s.id}
+                      song={s}
+                      tint={tint}
+                      onPreview={songHero(s, videos.songs, i, t("Music videos"), true)}
+                      onSelect={() =>
+                        play(videos.songs, i, t("{style} videos", { style: style.label }), true)
+                      }
+                    />
+                  ))}
+                </div>
+              </section>
             ) : (
               <p className="ym-muted">{videos.error ?? t("Loading videos…")}</p>
             )}
@@ -711,6 +754,9 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
         <YouTubeSignIn
           art={signInArt}
           error={youtube.error}
+          pairing={pairing.pairing}
+          pairError={pairing.error}
+          profileName={profileName}
           onSignIn={() => void connectYouTubeWeb()}
           onClose={() => setSignIn(false)}
         />
