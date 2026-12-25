@@ -479,8 +479,24 @@ function useLeftGutter(active: boolean): number {
 function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }) {
   const t = useT();
   const [awake, setAwake] = useState(true);
+  const [queue, setQueue] = useState(false);
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
+  // Back or Escape closes Up next first, then the full screen. One press reaches this up to three
+  // times (this view's Escape listener, the app's Back key, and the app's Back again about 0.4 s
+  // later), so the press that closed Up next mustn't also leave the full screen.
+  const closedAt = useRef(0);
   const exit = useRef(onExit);
-  exit.current = onExit;
+  exit.current = () => {
+    if (queueRef.current) {
+      queueRef.current = false;
+      closedAt.current = performance.now();
+      setQueue(false);
+      return;
+    }
+    if (performance.now() - closedAt.current < 800) return;
+    onExit();
+  };
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let timer = 0;
@@ -526,7 +542,7 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
     <div
       ref={ref}
       className="wp-theater"
-      data-awake={awake ? "true" : "false"}
+      data-awake={awake || queue ? "true" : "false"}
       role="dialog"
       aria-label={t("Full screen video")}
     >
@@ -535,14 +551,26 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
           <p className="wp-theater-title">{track?.title}</p>
           <p className="wp-theater-artist">{track?.artist}</p>
         </div>
-        <button
-          type="button"
-          className="wp-icon"
-          aria-label={t("Exit full screen")}
-          onClick={onExit}
-        >
-          <Minimize2 size={24} />
-        </button>
+        <div className="wp-theater-actions">
+          <button
+            type="button"
+            className="wp-chip"
+            data-on={queue}
+            aria-pressed={queue}
+            aria-label={t("Up next")}
+            onClick={() => setQueue((q) => !q)}
+          >
+            <ListMusic size={18} /> {t("Up next")}
+          </button>
+          <button
+            type="button"
+            className="wp-icon"
+            aria-label={t("Exit full screen")}
+            onClick={onExit}
+          >
+            <Minimize2 size={24} />
+          </button>
+        </div>
       </div>
       <div className="wp-theater-bottom">
         <Progress player={player} large />
@@ -554,6 +582,11 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
           {track ? <SongSave track={track} compact /> : <span />}
         </div>
       </div>
+      {queue && (
+        <div className="wp-theater-queue">
+          <QueuePanel player={player} docked />
+        </div>
+      )}
     </div>
   );
 }
