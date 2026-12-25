@@ -19,6 +19,7 @@ import { VideoPipApp } from "@/views/video-pip";
 import "@/lib/awards-history-eager";
 import "@/index.css";
 import { installPressFeedback } from "@/lib/press-feedback";
+import { installVoiceQuestions } from "@/lib/voice-questions";
 import "flag-icons/css/flag-icons.min.css";
 import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
@@ -31,6 +32,8 @@ import { YouTubePairApp } from "@/views/youtube-pair-app";
 
 // The remote's OK shows on buttons (see lib/press-feedback.ts).
 installPressFeedback();
+// "Who's singing this?" on the mic names the song instead of searching for the words.
+installVoiceQuestions();
 
 watchForStaleBuild();
 captureSharedLink();

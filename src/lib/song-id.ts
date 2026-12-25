@@ -21,6 +21,13 @@ export type SongIdToastMsg = {
 
 const TOAST_EVENT = "harbor:song-id-toast";
 
+/** Voice asks the open player to Identify song; the player's button cancels it when it takes it. */
+export const SONG_ID_REQUEST_EVENT = "harbor:song-id-request";
+export function requestIdentifySong(): boolean {
+  const e = new Event(SONG_ID_REQUEST_EVENT, { cancelable: true });
+  return !window.dispatchEvent(e);
+}
+
 function toast(msg: SongIdToastMsg): void {
   window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: msg }));
 }
