@@ -569,6 +569,11 @@ export function cycleRepeat(): void {
   void prepareNext();
 }
 
+/** Full screen opened or closed: the video quality chosen for full screen applies there. */
+export function setPlayerFullScreen(on: boolean): void {
+  engine?.setFullScreen(on);
+}
+
 export function setCrossfade(seconds: number): void {
   const v = Math.max(0, Math.min(12, Math.round(seconds)));
   engine?.setCrossfade(v);

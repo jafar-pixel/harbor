@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { audioQuality, jellyfinAudioParams } from "@/lib/music/player/quality";
 
 /**
  * Your Jellyfin server's music in the browser (web and TV; the desktop app has its own
@@ -182,7 +183,7 @@ export const jellyfinRecent = () => items({ SortBy: "DateCreated", SortOrder: "D
 
 export const jellyfinSearch = (q: string) => items({ SearchTerm: q, SortBy: "SortName" });
 
-/** A stream the browser can play and decode (MP3 when the original can't be). */
+/** A stream the browser can play and decode, at the sound quality chosen (player/quality.ts). */
 export function jellyfinStreamUrl(id: string): string {
   const s = state.session;
   if (!s) throw new Error("Connect your Jellyfin server first.");
@@ -190,11 +191,10 @@ export function jellyfinStreamUrl(id: string): string {
     UserId: s.userId,
     DeviceId: deviceId(),
     api_key: s.token,
-    Container: "mp3,aac,m4a|aac,flac,wav,ogg",
     TranscodingContainer: "mp3",
     TranscodingProtocol: "http",
     AudioCodec: "mp3",
-    MaxStreamingBitrate: "320000",
+    ...jellyfinAudioParams(audioQuality()),
   });
   return `${s.server}/Audio/${encodeURIComponent(id)}/universal?${q}`;
 }

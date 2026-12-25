@@ -351,6 +351,24 @@
 .wp-menu > button:focus-visible {
   background: rgba(255, 255, 255, 0.14);
 }
+.wp-menu > button[data-on="true"] {
+  color: var(--wp-accent, #4c9bff);
+  font-weight: 600;
+}
+.wp-menu-head {
+  margin: 8px 14px 4px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wp-menu-note {
+  max-width: 260px;
+  margin: 8px 14px 4px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .wp-menu-range {
   display: flex;
   flex-direction: column;
@@ -774,10 +792,9 @@ body:has(.wp-root[data-shown="true"][data-view="mini"]) .env-fab {
 }
 .wp-root[data-theater="true"] .wp-stage {
   z-index: 90;
-  left: 0;
-  top: 0;
-  width: 100vw;
-  height: 100vh;
+  inset: 0;
+  width: auto;
+  height: auto;
   border-radius: 0;
   box-shadow: none;
   background: #000;
@@ -795,6 +812,16 @@ body:has(.wp-root[data-shown="true"][data-view="mini"]) .env-fab {
     linear-gradient(180deg, rgb(0 0 0 / 0.7) 0%, transparent 22%),
     linear-gradient(0deg, rgb(0 0 0 / 0.8) 0%, transparent 32%);
   transition: opacity 0.4s ease;
+}
+/* Full screen is marked as a dialog for screen readers, which the Vision theme gives its grey
+   glass; over a video that tinted the whole picture whenever the controls showed. */
+html .wp-root .wp-theater[role="dialog"] {
+  border: 0 !important;
+  border-radius: 0;
+  background-color: transparent !important;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .wp-theater[data-awake="false"] {
   opacity: 0;

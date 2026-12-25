@@ -8,6 +8,7 @@ import { dbToGain, sameOriginMedia, type WebEqPlan } from "../web-eq";
 import { videoAspects } from "../dj/api";
 import { phrasePlan, transitionGains, type TransitionStyle } from "../dj/mixing";
 import { screenZoom } from "../video-zoom";
+import { VIDEO_QUALITY_EVENT, videoQuality, videoTargetWidth, videoUpscale } from "./quality";
 
 /**
  * The shared web player's two decks. Each deck plays a YouTube video (an embed) or a media URL
@@ -87,6 +88,8 @@ export class PlayerEngine {
   private timer: number | null = null;
   private startWatch = 0;
   private sizeWatch: ResizeObserver | null = null;
+  /** Full screen is showing: the chosen video quality applies (quality.ts). */
+  private fullScreen = false;
   private eqPlan: WebEqPlan | null = null;
   private audio: AudioContext | null = null;
   /** Sites that allow the page to process their sound, by origin. */
@@ -150,7 +153,10 @@ export class PlayerEngine {
     }, TICK_MS);
     document.addEventListener("visibilitychange", this.onVisible);
     window.addEventListener("pageshow", this.onVisible);
+    window.addEventListener(VIDEO_QUALITY_EVENT, this.onQuality);
   }
+
+  private readonly onQuality = () => this.fitVideos();
 
   /** A new media element for deck `i` (also how a deck leaves the EQ: elements can't). */
   private freshMedia(i: number): void {
@@ -276,13 +282,37 @@ export class PlayerEngine {
   }
 
   /** Gives each ready YouTube player its frame's current size. */
+  /** Full screen opened or closed: draw YouTube at the chosen quality there, normally elsewhere. */
+  setFullScreen(on: boolean): void {
+    if (this.fullScreen === on) return;
+    this.fullScreen = on;
+    this.fitVideos();
+  }
+
+  /** How much larger than its deck YouTube's player is drawn (1: its own size). */
+  private upscale(w: number): number {
+    if (!this.fullScreen) return 1;
+    return videoUpscale(w, window.devicePixelRatio || 1, videoTargetWidth(videoQuality()));
+  }
+
   private fitVideos(): void {
     this.slots?.forEach((slot) => {
       const w = slot.root.clientWidth;
       const h = slot.root.clientHeight;
       if (!slot.yt?.setSize || w < 2 || h < 2) return;
+      // A bigger player makes YouTube stream a higher quality; zoomVideos shrinks it back.
+      const k = slot.kind === "youtube" ? this.upscale(w) : 1;
+      const mount = slot.ytMount.style;
+      if (k > 1) {
+        mount.width = `${w * k}px`;
+        mount.height = `${h * k}px`;
+        mount.left = `${(w - w * k) / 2}px`;
+        mount.top = `${(h - h * k) / 2}px`;
+      } else {
+        mount.width = mount.height = mount.left = mount.top = "";
+      }
       try {
-        slot.yt.setSize(w, h);
+        slot.yt.setSize(Math.round(w * k), Math.round(h * k));
       } catch {
         /* the player is being replaced */
       }
@@ -303,7 +333,8 @@ export class PlayerEngine {
       const w = slot.root.clientWidth;
       const h = slot.root.clientHeight;
       const zoom = slot.kind === "youtube" && h > 0 ? screenZoom(slot.aspect, w / h) : 1;
-      slot.ytMount.style.transform = zoom > 1.01 ? `scale(${zoom})` : "";
+      const scale = zoom / (slot.kind === "youtube" ? this.upscale(w) : 1);
+      slot.ytMount.style.transform = Math.abs(scale - 1) > 0.01 ? `scale(${scale})` : "";
     });
   }
 
