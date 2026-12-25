@@ -68,9 +68,12 @@ export function useProviderKeys({
   const keyFieldRef = useRef<HTMLDivElement | null>(null);
   const extraTimerRef = useRef<number | null>(null);
 
-  useEffect(() => () => {
-    if (extraTimerRef.current) window.clearTimeout(extraTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (extraTimerRef.current) window.clearTimeout(extraTimerRef.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!keyModal) return;
@@ -355,7 +358,7 @@ export function useProviderKeys({
     {
       id: "songai",
       name: t("Gemini"),
-      desc: t("Identify songs with Gemini on Windows. Your provider's usage limits apply."),
+      desc: t("Optional. Without a key, Identify song uses JL's shared song ID."),
       value: settings.songIdAiKey,
       field: (
         <KeyField
@@ -384,7 +387,7 @@ export function useProviderKeys({
     {
       id: "audd",
       name: t("AudD"),
-      desc: t("Powers the Identify song button in the player."),
+      desc: t("Optional. Without a key, Identify song uses JL's shared song ID."),
       value: settings.auddKey,
       logo: auddLogo,
       field: (

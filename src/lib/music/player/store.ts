@@ -649,6 +649,21 @@ function releaseMediaKeys() {
 }
 
 /** Ask the player to open its full-screen video (Karaoke starts there). */
+/** The song playing (or paused) now, outside React. */
+export function nowPlayingTrack(): PlayerTrack | null {
+  return state.index >= 0 ? (state.queue[state.index] ?? null) : null;
+}
+
+/** "Who's singing?" for the song playing now (voice): Now Playing opens its card. */
+export const WHO_SINGS_EVENT = "harbor:music-who-sings";
+export function askWhoSings(): boolean {
+  if (!nowPlayingTrack()) return false;
+  if (state.view !== "full") setPlayerView("full");
+  // Now Playing mounts first; its card listens once it's there.
+  window.setTimeout(() => window.dispatchEvent(new Event(WHO_SINGS_EVENT)), 60);
+  return true;
+}
+
 export const PLAYER_THEATER_EVENT = "harbor:music-theater";
 export function openPlayerTheater(): void {
   setPlayerView("full");

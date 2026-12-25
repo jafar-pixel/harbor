@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AudioLines } from "lucide-react";
 import { useSettings } from "@/lib/settings";
-import { identifyNowPlaying } from "@/lib/song-id";
+import { identifyNowPlaying, SONG_ID_REQUEST_EVENT } from "@/lib/song-id";
 import { Tooltip } from "@/components/player/transport/tooltip";
 import { useT } from "@/lib/i18n";
 
@@ -20,6 +20,20 @@ export function IdentifySongButton({
   const { settings } = useSettings();
   const [pending, setPending] = useState(false);
 
+  // Voice ("who's singing this?") asks the open player's button; the first one mounted answers.
+  const run = useRef<() => void>(() => undefined);
+  const listening = settings.songIdEnabled && !editing;
+  useEffect(() => {
+    if (!listening) return;
+    const ask = (e: Event) => {
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      run.current();
+    };
+    window.addEventListener(SONG_ID_REQUEST_EVENT, ask);
+    return () => window.removeEventListener(SONG_ID_REQUEST_EVENT, ask);
+  }, [listening]);
+
   if (!settings.songIdEnabled && !editing) return null;
 
   const onClick = async () => {
@@ -36,6 +50,8 @@ export function IdentifySongButton({
       setPending(false);
     }
   };
+
+  run.current = () => void onClick();
 
   return (
     <Tooltip label={t("Identify song")}>

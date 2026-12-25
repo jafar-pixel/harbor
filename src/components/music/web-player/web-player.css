@@ -987,3 +987,58 @@ body:has(.wp-root[data-shown="true"][data-view="mini"]) .env-fab {
   color: #fca5a5;
   font-size: 13px;
 }
+
+/* Who's singing? — a card above its chip in Now Playing, a drop-down in full screen. */
+.wp-who-pop {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  z-index: 95;
+}
+.wp-who {
+  display: flex;
+  width: min(380px, 90vw);
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 16px;
+  background: rgb(12 15 24 / 0.98);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6);
+  text-align: left;
+}
+.wp-theater-who .wp-who {
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+  background: #0b0e17;
+}
+.wp-who-artist {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.wp-who-song {
+  margin: 0;
+  color: rgb(255 255 255 / 0.7);
+  font-size: 15px;
+}
+.wp-who-line {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+.wp-who-line span {
+  margin-right: 6px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.wp-who-note {
+  margin: 6px 0 0;
+  color: rgb(255 255 255 / 0.75);
+  font-size: 14px;
+  line-height: 1.45;
+}

@@ -42,7 +42,9 @@ type NativeEvent = {
     // saves the subtitle timing for this title (TV_CONTROL_EVENT "sub-delay").
     | "sync"
     // A setting changed in the TV app's player menu (skip intros…): TV_SETTING_EVENT.
-    | "setting";
+    | "setting"
+    // Identify song without a key of its own: the TV app asks the page for a JL sign-in.
+    | "song-server";
   mode?: string;
   positionMs?: number;
   durationMs?: number;
@@ -248,6 +250,13 @@ export function createNativeTvBridge(
           window.dispatchEvent(
             new CustomEvent(TV_SETTING_EVENT, { detail: { key: d.key, value: d.value } }),
           );
+        break;
+      case "song-server":
+        // Identify song without a key of their own: hand the TV app a fresh JL sign-in.
+        void import("@/lib/song-id-server").then(async ({ songIdServerAccess }) => {
+          const access = await songIdServerAccess();
+          native()?.songIdServer?.(access?.token ?? "", access?.url ?? "", access?.anonKey ?? "");
+        });
         break;
       case "sync": {
         const sub = typeof d.subDelaySec === "number" ? d.subDelaySec : 0;
