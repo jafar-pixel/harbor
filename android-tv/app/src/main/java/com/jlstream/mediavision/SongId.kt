@@ -40,6 +40,26 @@ object SongId {
         }.start()
     }
 
+    /** The JL server's shared key, for viewers without one of their own (song-id function). */
+    fun recognizeOnServer(wav: ByteArray, url: String, token: String, anonKey: String, done: (Song?, String?) -> Unit) {
+        Thread {
+            val result = try {
+                val body = JSONObject().put("action", "identify").put("wav", Base64.encodeToString(wav, Base64.NO_WRAP))
+                val headers = mutableMapOf("Authorization" to "Bearer $token")
+                if (anonKey.isNotEmpty()) headers["apikey"] = anonKey
+                val (status, text) = post(url, "application/json", body.toString().toByteArray(), headers)
+                val json = runCatching { JSONObject(text) }.getOrNull() ?: JSONObject()
+                if (status !in 200..299) throw Exception(json.optString("error").ifEmpty { "HTTP $status" })
+                val r = json.optJSONObject("song")
+                Pair(r?.let { Song(it.optString("title"), it.optString("artist"), it.optString("album")) }
+                    ?.takeIf { it.title.isNotEmpty() || it.artist.isNotEmpty() }, null)
+            } catch (e: Exception) {
+                Pair(null, e.message ?: "Song identification failed")
+            }
+            main.post { done(result.first, result.second) }
+        }.start()
+    }
+
     private fun audd(wav: ByteArray, key: String): Song? {
         val boundary = "----jl" + System.currentTimeMillis()
         val body = ByteArrayOutputStream()

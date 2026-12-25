@@ -59,6 +59,29 @@ pub async fn recognize_now_playing_ai(
     }
 }
 
+/// The last few seconds of what the app is playing as a base64 WAV, for the JL server's shared
+/// song ID (no key on this computer). Nothing is sent anywhere from here.
+#[tauri::command]
+pub async fn capture_now_playing_wav(seconds: Option<u32>) -> Result<String, String> {
+    #[cfg(windows)]
+    {
+        use base64::Engine as _;
+        let secs = seconds.unwrap_or(7).clamp(3, 12);
+        let (pcm, sample_rate, channels, bits) =
+            tauri::async_runtime::spawn_blocking(move || capture_loopback(secs))
+                .await
+                .map_err(|e| e.to_string())??;
+        ensure_audible(&pcm)?;
+        let wav = pcm_to_wav(&pcm, sample_rate, channels, bits)?;
+        Ok(base64::engine::general_purpose::STANDARD.encode(wav))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = seconds;
+        Err("Song identification is only supported on Windows for now".into())
+    }
+}
+
 #[cfg(windows)]
 fn capture_loopback(seconds: u32) -> Result<(Vec<u8>, u32, u16, u16), String> {
     use wasapi::*;

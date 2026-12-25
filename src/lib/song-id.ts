@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { t } from "@/lib/i18n";
+import { identifyClipOnServer } from "@/lib/song-id-server";
 
 export type SongResult = {
   title: string;
@@ -69,24 +70,19 @@ export async function identifyNowPlaying(opts: SongIdOptions): Promise<void> {
   if (busy) return;
   const useAi = opts.provider === "ai";
   const key = ((useAi ? opts.aiKey : opts.auddKey) ?? "").trim();
-  if (!key) {
-    toast({
-      kind: "error",
-      title: useAi ? t("Missing Gemini API key") : t("Missing AudD key"),
-      body: t("Add it in Settings → Library & metadata"),
-    });
-    return;
-  }
   busy = true;
   toast({ kind: "info", title: t("Listening…") });
   try {
-    const res = useAi
-      ? await invoke<SongResult>("recognize_now_playing_ai", {
-          apiKey: key,
-          model: (opts.aiModel ?? "").trim() || null,
-          seconds: 8,
-        })
-      : await invoke<SongResult>("recognize_now_playing", { apiToken: key, seconds: 7 });
+    // No key of their own: the JL server's shared key names it.
+    const res = !key
+      ? await invoke<string>("capture_now_playing_wav", { seconds: 7 }).then(identifyClipOnServer)
+      : useAi
+        ? await invoke<SongResult>("recognize_now_playing_ai", {
+            apiKey: key,
+            model: (opts.aiModel ?? "").trim() || null,
+            seconds: 8,
+          })
+        : await invoke<SongResult>("recognize_now_playing", { apiToken: key, seconds: 7 });
     showResult(res);
   } catch (e) {
     console.error("song-id failed", e);

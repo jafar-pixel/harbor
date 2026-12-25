@@ -778,6 +778,22 @@ class MainActivity : AppCompatActivity() {
             onMain { nativePlayer.options = options }
         }
 
+        /** The page's answer to a "song-server" event: a JL sign-in for the shared song ID key. */
+        @JavascriptInterface
+        fun songIdServer(token: String?, url: String?, anonKey: String?) {
+            if (!onAppPage) return
+            val endpoint = url?.trim().orEmpty().takeIf { it.startsWith("https://") }.orEmpty()
+            onMain { nativePlayer.identifyOnServer(token?.trim().orEmpty(), endpoint, anonKey?.trim().orEmpty()) }
+        }
+
+        /** Identify song, as the bar's button does (voice: "who's singing this?"). */
+        @JavascriptInterface
+        fun identifySong(): Boolean {
+            if (!onAppPage || !nativePlayer.isActive) return false
+            onMain { nativePlayer.identifySongFromPage() }
+            return true
+        }
+
         /** What the TV can show and pass through, as JSON (README: `capabilities`). */
         @JavascriptInterface
         fun capabilities(): String =

@@ -1526,6 +1526,7 @@ pub fn run() {
             tray::tray_set_custom_themes,
             song_id::recognize_now_playing,
             song_id::recognize_now_playing_ai,
+            song_id::capture_now_playing_wav,
             app_icon::set_app_icon,
             deeplink_set_stremio,
             deeplink_is_stremio_registered,

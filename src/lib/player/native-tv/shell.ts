@@ -31,6 +31,10 @@ export type NativeTvPlayer = {
   setPreferredAudioLanguage?(lang: string): void;
   /** A short message over the full-screen video, ignored outside full screen; absent from older app builds. */
   showMessage?(text: string): void;
+  /** Answers a "song-server" event with a JL sign-in for the shared song ID; absent from older app builds. */
+  songIdServer?(token: string, url: string, anonKey: string): void;
+  /** Identify song, as the bar's button does; false when nothing plays. Absent from older app builds. */
+  identifySong?(): boolean;
 };
 
 /** One entry of `audioTracks()` and of the `tracks` event (android-tv/README.md). */

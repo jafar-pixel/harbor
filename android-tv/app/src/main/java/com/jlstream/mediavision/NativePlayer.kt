@@ -449,10 +449,6 @@ class NativePlayer(
     private fun identifySong() {
         if (identifying) return
         val key = options.songIdKey
-        if (key.isBlank()) {
-            showMessage("Add your song key in Settings › Library & metadata")
-            return
-        }
         val wav = songCapture.lastWav()
         if (wav == null) {
             showMessage(
@@ -467,19 +463,52 @@ class NativePlayer(
         }
         identifying = true
         showMessage("Listening…")
-        SongId.recognize(wav, options.songIdProvider, key, options.songIdModel) { song, error ->
-            identifying = false
-            showMessage(
-                when {
-                    error != null -> "Song identification failed: ${error.take(160)}"
-                    song == null -> "Couldn't identify the song"
-                    else -> listOf(
-                        "♪ " + song.title.ifEmpty { song.artist },
-                        listOf(if (song.title.isNotEmpty()) song.artist else "", song.album).filter { it.isNotEmpty() }.joinToString(" · "),
-                    ).filter { it.isNotBlank() }.joinToString("\n")
-                },
-            )
+        if (key.isBlank()) {
+            // No key of their own: the page hands over a JL sign-in for the shared server key
+            // (identifyOnServer). Gives up if the page never answers.
+            serverWav = wav
+            emit(JSONObject().put("type", "song-server"))
+            handler.postDelayed({
+                if (serverWav === wav) {
+                    serverWav = null
+                    identifying = false
+                    showMessage("Couldn't reach song ID. Try again.")
+                }
+            }, 8_000)
+            return
         }
+        SongId.recognize(wav, options.songIdProvider, key, options.songIdModel, ::showSong)
+    }
+
+    private var serverWav: ByteArray? = null
+
+    /** Identify song asked for by the page (voice), as the bar's button does. */
+    fun identifySongFromPage() = identifySong()
+
+    /** The page's answer to "song-server": a fresh JL token, or blanks when not signed in. */
+    fun identifyOnServer(token: String, url: String, anonKey: String) {
+        val wav = serverWav ?: return
+        serverWav = null
+        if (token.isBlank() || url.isBlank()) {
+            identifying = false
+            showMessage("Sign in to JL to name songs, or add your own song key in Settings.")
+            return
+        }
+        SongId.recognizeOnServer(wav, url, token, anonKey, ::showSong)
+    }
+
+    private fun showSong(song: SongId.Song?, error: String?) {
+        identifying = false
+        showMessage(
+            when {
+                error != null -> "Song identification failed: ${error.take(160)}"
+                song == null -> "Couldn't identify the song"
+                else -> listOf(
+                    "♪ " + song.title.ifEmpty { song.artist },
+                    listOf(if (song.title.isNotEmpty()) song.artist else "", song.album).filter { it.isNotEmpty() }.joinToString(" · "),
+                ).filter { it.isNotBlank() }.joinToString("\n")
+            },
+        )
     }
 
     /** Back with the controls up hides them (Just Player does the same); true when it did. */

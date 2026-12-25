@@ -463,7 +463,7 @@ export const DEFAULT: Settings = {
   spoilerHideDescriptions: true,
   spoilerSkipNext: true,
   streamBackdropBlur: true,
-  songIdEnabled: false,
+  songIdEnabled: true,
   songCardStyle: "cinematic",
   songCardDetails: true,
   hideContent: {
