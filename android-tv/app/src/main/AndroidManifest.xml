@@ -6,6 +6,8 @@
     <!-- Voice search: Android's speech engine listens only for an app that may use the microphone
          itself (it refused with "without RECORD_AUDIO permissions"). Asked for on first use. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Karaoke: WebView needs this to open the microphone for the page. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Installs JL Media Vision's own updates (AppUpdater); Android asks the viewer once. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
