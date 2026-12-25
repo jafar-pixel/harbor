@@ -22,7 +22,7 @@ export type SocialNotif = {
 
 export type CenterNotif = {
   id: string;
-  source: "theme" | "social" | "game";
+  source: "theme" | "social" | "game" | "music";
   kind: string;
   title: string;
   body?: string;

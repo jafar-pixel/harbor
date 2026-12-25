@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n";
 import { FeedRow, NotificationDetail, RequestRow } from "./notification-rows";
 import { useOptionalGameAccess } from "@/views/games/game-access";
 import { sourceAlertGame } from "@/lib/games/source-alerts";
+import { requestDiscover } from "@/lib/music/discover";
 
 export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {}) {
   const nc = useNotificationCenter();
@@ -59,6 +60,11 @@ export function NotificationCenter({ trigger = true }: { trigger?: boolean } = {
     if (notif.kind === "game-source-available" && notif.data?.profile === nc.profile) {
       const game = sourceAlertGame(notif.data.game);
       if (game && games) { setOpen(false); games.navigate({ game }); return; }
+    }
+    if (notif.kind === "music-hot") {
+      setOpen(false);
+      requestDiscover();
+      return;
     }
     if (notif.kind === "diagnostics-request") {
       setOpen(false);

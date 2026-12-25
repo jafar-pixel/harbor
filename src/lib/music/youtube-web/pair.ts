@@ -7,7 +7,8 @@ import { JL_GOOGLE_CLIENT_ID, YOUTUBE_CONNECT_PATH, YOUTUBE_WEB_CALLBACK_PATH } 
  */
 
 const PENDING_KEY = "jl.youtube.pair.pending.v1";
-const SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
+// Full YouTube access so likes and playlist changes work wherever a song plays.
+const SCOPE = "https://www.googleapis.com/auth/youtube";
 
 type Pending = { pair: string; state: string; at: number };
 

@@ -8,6 +8,7 @@ import { useProfiles } from "@/lib/profiles";
 import { useT } from "@/lib/i18n";
 import { useSourceAlerts } from "@/hooks/use-source-alerts";
 import { markSourceAlertsRead } from "@/lib/games/source-alerts";
+import { hotNotices, markHotNoticesRead, subscribeHotNotices } from "@/lib/music/discover";
 
 const POLL_MS = 60000;
 
@@ -25,6 +26,7 @@ export function useNotificationCenter() {
 
   useEffect(() => subscribeAuthor(() => setAuthed(!!currentAuthor())), []);
   useEffect(() => subscribeDismissed(() => setDismTick((t) => t + 1)), []);
+  useEffect(() => subscribeHotNotices(() => setDismTick((t) => t + 1)), []);
 
   const refresh = useCallback(async () => {
     if (!currentAuthor()) {
@@ -74,7 +76,7 @@ export function useNotificationCenter() {
   }, [authed, refresh]);
 
   const markRead = useCallback(async () => {
-    try { markSourceAlertsRead(profile); } catch { /* Keep unread local notices if storage cannot commit. */ }
+    try { markSourceAlertsRead(profile); markHotNoticesRead(); } catch { /* Keep unread local notices if storage cannot commit. */ }
     if (!unread) return;
     setItems((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnread(0);
@@ -96,12 +98,13 @@ export function useNotificationCenter() {
   const dismiss = useCallback((id: string) => dismissNotifs([id]), []);
 
   const clearAll = useCallback(async () => {
-    dismissNotifs([...items.map((n) => n.id), ...alerts.notices.map(notice => notice.id)]);
+    dismissNotifs([...items.map((n) => n.id), ...alerts.notices.map(notice => notice.id), ...hotNotices().map((n) => n.id)]);
     await markRead();
   }, [items, alerts.notices, markRead]);
 
   const localItems: CenterNotif[] = alerts.notices.map(notice => ({ id: notice.id, source: "game", kind: "game-source-available", title: t("games.sourceAlerts.noticeTitle", { name: notice.game.name }), body: t("games.sourceAlerts.noticeBody", { source: notice.sourceName, title: notice.releaseTitle }), cover: notice.game.adultContent ? undefined : notice.game.capsule, createdAt: notice.createdAt, read: notice.read, data: { profile, game: notice.game } }));
-  const visibleItems = [...items, ...localItems].filter((n) => !isDismissed(n.id) && n.kind !== "friend-request").sort((a, b) => b.createdAt - a.createdAt);
+  const hotItems: CenterNotif[] = hotNotices().map((n) => ({ id: n.id, source: "music", kind: "music-hot", title: t("New artists are hot"), body: n.artists.join(", "), createdAt: n.createdAt, read: n.read, data: { profile } }));
+  const visibleItems = [...items, ...localItems, ...hotItems].filter((n) => !isDismissed(n.id) && n.kind !== "friend-request").sort((a, b) => b.createdAt - a.createdAt);
   const unreadCount = visibleItems.filter((n) => !n.read).length;
   const badge = unreadCount + pending.length;
 
@@ -110,7 +113,7 @@ export function useNotificationCenter() {
   return {
     authed,
     profile,
-    hasLocal: alerts.watches.length > 0 || alerts.notices.length > 0,
+    hasLocal: alerts.watches.length > 0 || alerts.notices.length > 0 || hotItems.length > 0,
     items: visibleItems,
     pending,
     unread: unreadCount,

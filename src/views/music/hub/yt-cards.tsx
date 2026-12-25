@@ -7,7 +7,7 @@ import { cachedSearch, songArt } from "./yt-search";
 
 /** Song, video and tile cards for the YouTube Music hub's rows. Focus previews, OK plays. */
 
-function Art({
+export function Art({
   srcs,
   tint,
   alt = "",

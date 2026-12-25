@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { Mic, Play, Radio, Search, Settings2, Tv, X } from "lucide-react";
+import { Mic, Play, Radio, Search, Settings2, Sparkles, Tv, X } from "lucide-react";
 import { PrimeHero } from "@/components/prime/prime-hero";
 import { useSettled } from "@/components/prime/use-settled";
 import { Row } from "@/components/row";
@@ -45,6 +45,9 @@ import {
   connectYouTubeWeb,
   disconnectYouTubeWeb,
   takeYouTubeConnectAsk,
+  takeYouTubeEditAsk,
+  youtubeCanEdit,
+  YOUTUBE_SIGNIN_EVENT,
   useYouTubeWeb,
 } from "@/lib/music/youtube-web/auth";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
@@ -53,11 +56,20 @@ import { cachedSearch } from "./yt-search";
 import { MusicHubSettings } from "./hub-settings";
 import { StationBuilder, typeInto, YouTubeSignIn } from "./yt-overlays";
 import { useYouTubePairing } from "./yt-pairing";
+import { YouTubeDiscover } from "./yt-discover";
+import {
+  checkHotArtists,
+  hotNotices,
+  MUSIC_DISCOVER_EVENT,
+  subscribeHotNotices,
+  takeDiscoverRequest,
+} from "@/lib/music/discover";
 import "./yt-hub.css";
 
-type Tab = "home" | "styles" | "radio" | "videos" | "library";
+type Tab = "home" | "discover" | "styles" | "radio" | "videos" | "library";
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Home" },
+  { id: "discover", label: "Discover" },
   { id: "styles", label: "Styles" },
   { id: "radio", label: "Radio" },
   { id: "videos", label: "Videos" },
@@ -111,6 +123,21 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
   const [tab, setTab] = useState<Tab>("home");
   const [styleId, setStyleId] = useState(readMusicStyle);
   const style = styleById(styleId);
+  const [notices, setNotices] = useState(hotNotices);
+  useEffect(() => subscribeHotNotices(() => setNotices(hotNotices())), []);
+  const hotUnread = notices.some((n) => !n.read);
+  const latestHot = notices.find((n) => !n.read);
+  useEffect(() => {
+    if (active) checkHotArtists();
+  }, [active]);
+  useEffect(() => {
+    const open = () => {
+      if (takeDiscoverRequest()) setTab("discover");
+    };
+    open();
+    window.addEventListener(MUSIC_DISCOVER_EVENT, open);
+    return () => window.removeEventListener(MUSIC_DISCOVER_EVENT, open);
+  }, []);
   const mix = useStyleSongs(active, `mix:${style.id}`, style.mix);
   const videos = useStyleSongs(active, `videos:${style.id}`, style.videos);
   // NPR's Tiny Desk concerts in this style, on the Videos tab.
@@ -139,8 +166,18 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
   const pairing = useYouTubePairing(signIn, youtube.profile, profileName);
 
   // The web app's /music/connect link (without a TV's pairing) opens the sign in here.
+  // The player's Like or Add to playlist asks for a sign in that allows changes.
+  const [forEdit, setForEdit] = useState(false);
   useEffect(() => {
-    if (active && takeYouTubeConnectAsk()) setSignIn(true);
+    if (!active) return;
+    const open = () => {
+      if (!takeYouTubeConnectAsk()) return;
+      setForEdit(takeYouTubeEditAsk());
+      setSignIn(true);
+    };
+    open();
+    window.addEventListener(YOUTUBE_SIGNIN_EVENT, open);
+    return () => window.removeEventListener(YOUTUBE_SIGNIN_EVENT, open);
   }, [active]);
 
   // First visit without YouTube: offer the sign-in once. It never blocks the music.
@@ -150,9 +187,10 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
       setSignIn(true);
     }
   }, [active, youtube.connected]);
+  const canEdit = youtube.connected && youtubeCanEdit();
   useEffect(() => {
-    if (youtube.connected) setSignIn(false);
-  }, [youtube.connected]);
+    if (youtube.connected && (!forEdit || canEdit)) setSignIn(false);
+  }, [youtube.connected, forEdit, canEdit]);
 
   useEffect(() => {
     if (!active || !youtube.connected) {
@@ -484,6 +522,9 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
             onClick={() => setTab(x.id)}
           >
             {t(x.label)}
+            {x.id === "discover" && hotUnread && tab !== "discover" && (
+              <span className="ym-tab-new">{t("New")}</span>
+            )}
           </button>
         ))}
       </div>
@@ -542,6 +583,15 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
 
         {tab === "home" && (
           <>
+            {hotUnread && latestHot && (
+              <button type="button" className="ym-hot-notice" onClick={() => setTab("discover")}>
+                <Sparkles size={20} aria-hidden="true" />
+                <span>
+                  <strong>{t("New artists are hot")}</strong> {latestHot.artists.join(", ")}
+                </span>
+                <span className="ym-hot-notice-go">{t("See who's hot")}</span>
+              </button>
+            )}
             {styleChips}
             {(results || searching) && (
               <section className="ym-results" aria-live="polite">
@@ -620,6 +670,8 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
             ))}
           </div>
         )}
+
+        {tab === "discover" && <YouTubeDiscover active={active} tint={tint} play={play} />}
 
         {tab === "radio" && <div className="ym-grid">{radioCards(true)}</div>}
 
@@ -757,7 +809,7 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
           pairing={pairing.pairing}
           pairError={pairing.error}
           profileName={profileName}
-          onSignIn={() => void connectYouTubeWeb()}
+          onSignIn={() => void connectYouTubeWeb(true)}
           onClose={() => setSignIn(false)}
         />
       )}

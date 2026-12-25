@@ -820,3 +820,118 @@ body:has(.wp-root[data-shown="true"][data-view="mini"]) .env-fab {
 .wp-theater .wp-progress {
   width: 100%;
 }
+.wp-theater-row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+}
+.wp-theater-row > .wp-save {
+  justify-self: end;
+}
+
+/* Like and Add to playlist. */
+.wp-save {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wp-save .wp-chip[data-on="true"] svg,
+.wp-save .wp-icon[data-on="true"] svg {
+  color: #f43f5e;
+}
+.wp-save-note {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgb(12 15 24 / 0.95);
+  color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.wp-picker {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  z-index: 95;
+  display: flex;
+  width: min(380px, 90vw);
+  max-height: min(460px, 70vh);
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 16px;
+  background: rgb(12 15 24 / 0.98);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+.wp-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+}
+.wp-picker-list {
+  display: flex;
+  overflow-y: auto;
+  flex-direction: column;
+  gap: 4px;
+}
+.wp-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  text-align: start;
+}
+.wp-picker-row img {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+}
+.wp-picker-row > span:nth-of-type(1) {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wp-picker-row:hover,
+.wp-picker-row:focus-visible {
+  outline: none;
+  background: rgb(255 255 255 / 0.12);
+}
+.wp-picker-row.is-new {
+  font-weight: 700;
+}
+.wp-picker-new {
+  display: flex;
+  gap: 8px;
+}
+.wp-picker-new input {
+  min-width: 0;
+  flex: 1;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.06);
+  color: #fff;
+}
+.wp-picker-muted {
+  color: rgb(255 255 255 / 0.6);
+  font-size: 13px;
+}
+.wp-picker-error {
+  color: #fca5a5;
+  font-size: 13px;
+}
