@@ -103,6 +103,18 @@ export function WebPlayer() {
   }, []);
   const showTheater = theater && full && !!track;
   useStageOverSlot(full && !!track && !theater, stage, slot, main);
+  // Full screen fills the screen whatever the app's size setting: that setting zooms the page
+  // (#root), which shrank the video to a box in the middle with the page showing around it.
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!showTheater || !el) return;
+    const rootZoom = parseFloat(document.getElementById("root")?.style.zoom || "") || 1;
+    const style = el.style as CSSStyleDeclaration & { zoom?: string };
+    style.zoom = rootZoom !== 1 ? String(1 / rootZoom) : "";
+    return () => {
+      style.zoom = "";
+    };
+  }, [showTheater]);
   useEffect(() => {
     if (!full) setTheater(false);
   }, [full]);
