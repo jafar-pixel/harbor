@@ -25,6 +25,10 @@
 .ym-hub > * {
   flex: none;
 }
+/* Rows keep their height and scroll; a flex column would otherwise squash them to fit. */
+.ym-hub > .ym-rows > * {
+  flex: none;
+}
 .ym-hub > .ym-rows {
   min-height: 0;
   flex: 1;
@@ -125,9 +129,14 @@
 }
 .ym-hero .prime-copy h2 {
   font-family: var(--font-display, serif);
-  font-size: clamp(36px, 3.6vw, 64px);
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(30px, 2.8vw, 48px);
   font-weight: 700;
-  line-height: 1.02;
+  line-height: 1.08;
+  /* YouTube titles run long; two lines keep the buttons inside the hero. */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 .ym-hero .prime-overview {
   color: rgb(255 255 255 / 0.85);

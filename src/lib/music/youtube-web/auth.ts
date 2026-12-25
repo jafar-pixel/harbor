@@ -253,6 +253,33 @@ export function takeYouTubeReturn(): boolean {
   return was;
 }
 
+/** The JL web app, where a phone finishes a TV's YouTube sign in. VITE_JL_WEB_URL swaps it. */
+export const JL_WEB_URL = (
+  (import.meta.env.VITE_JL_WEB_URL as string | undefined)?.trim() || "https://watch.jl-stream.com"
+).replace(/\/+$/, "");
+/** The TV's QR opens this on a phone: Music, with the YouTube sign in ready. */
+export const YOUTUBE_CONNECT_PATH = "/music/connect";
+export const youtubeConnectUrl = () => `${JL_WEB_URL}${YOUTUBE_CONNECT_PATH}`;
+let connectAsked = false;
+
+/** Opened from the TV's QR: remember it before the router rewrites the address (see main.tsx). */
+export function captureYouTubeConnectLink(): void {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.replace(/\/+$/, "") !== YOUTUBE_CONNECT_PATH) return;
+  window.history.replaceState(window.history.state, "", "/");
+  connectAsked = true;
+}
+export const youtubeConnectAsked = () => connectAsked;
+/** Read once, by the Music hub, to open its sign in. */
+export function takeYouTubeConnectAsk(): boolean {
+  const was = connectAsked;
+  connectAsked = false;
+  return was;
+}
+
+/** Whether a sign in here is kept on the JL account, so the account's other devices get it too. */
+export const youtubeSignInSharesAccount = () => accountMode();
+
 /** Read Google's answer before the router boots and rewrites the address (see main.tsx). */
 export function captureYouTubeCallback(): void {
   if (typeof window === "undefined" || window.location.pathname !== YOUTUBE_WEB_CALLBACK_PATH)

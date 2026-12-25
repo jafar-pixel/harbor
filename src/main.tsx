@@ -24,7 +24,7 @@ import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
 import { captureSharedLink } from "@/lib/shared-link";
 import { captureSpotifyCallback } from "@/lib/music/spotify-web/auth";
-import { captureYouTubeCallback } from "@/lib/music/youtube-web/auth";
+import { captureYouTubeCallback, captureYouTubeConnectLink } from "@/lib/music/youtube-web/auth";
 import { watchForStaleBuild } from "@/lib/stale-build";
 
 // The remote's OK shows on buttons (see lib/press-feedback.ts).
@@ -34,6 +34,7 @@ watchForStaleBuild();
 captureSharedLink();
 captureSpotifyCallback();
 captureYouTubeCallback();
+captureYouTubeConnectLink();
 
 let returnPreferencesReady = true;
 
