@@ -1,4 +1,4 @@
-import { ArrowDownToLine, AtSign, Award, Check, LifeBuoy, MessageSquare, Star, UserPlus, Users, X } from "lucide-react";
+import { ArrowDownToLine, AtSign, Award, Check, LifeBuoy, MessageSquare, Sparkles, Star, UserPlus, Users, X } from "lucide-react";
 import { CoverImg } from "@/components/cover-img";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
@@ -27,6 +27,7 @@ function fullDate(ms: number): string {
 
 function iconFor(kind: string) {
   if (kind === "game-source-available") return ArrowDownToLine;
+  if (kind === "music-hot") return Sparkles;
   if (kind === "downloads") return ArrowDownToLine;
   if (kind === "stars") return Star;
   if (kind === "mention") return AtSign;

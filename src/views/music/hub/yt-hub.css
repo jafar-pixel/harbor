@@ -809,3 +809,90 @@
 .ym-card.is-station .ym-cover-title br {
   display: none;
 }
+
+/* Discover: who's hot and "find music like…". */
+.ym-discover {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.ym-discover .ym-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ym-discover-search {
+  max-width: 900px;
+}
+.ym-discover-search .ym-say:disabled {
+  opacity: 0.55;
+}
+.ym-hot {
+  position: relative;
+}
+.ym-hot-tags {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+}
+.ym-hot-tags > span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ym-hot-tags > .is-desk {
+  background: #c2410c;
+}
+.ym-hot-why {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: -4px;
+  color: var(--color-ink-muted);
+  font-size: 14px;
+  line-height: 1.3;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.ym-tab-new {
+  margin-inline-start: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.ym-hot-notice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 20px;
+  border: 1px solid rgb(251 146 60 / 0.45);
+  border-radius: 16px;
+  background: linear-gradient(90deg, rgb(194 65 12 / 0.32), rgb(124 45 18 / 0.12));
+  color: var(--color-ink);
+  font-size: 16px;
+  text-align: start;
+}
+.ym-hot-notice > span:nth-child(2) {
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ym-hot-notice-go {
+  flex: none;
+  font-weight: 700;
+}
+.ym-hot-notice:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
