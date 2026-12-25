@@ -57,6 +57,7 @@ import { MusicHubSettings } from "./hub-settings";
 import { StationBuilder, typeInto, YouTubeSignIn } from "./yt-overlays";
 import { useYouTubePairing } from "./yt-pairing";
 import { YouTubeDiscover } from "./yt-discover";
+import { YouTubeKaraoke } from "./yt-karaoke";
 import {
   checkHotArtists,
   hotNotices,
@@ -66,10 +67,11 @@ import {
 } from "@/lib/music/discover";
 import "./yt-hub.css";
 
-type Tab = "home" | "discover" | "styles" | "radio" | "videos" | "library";
+type Tab = "home" | "discover" | "karaoke" | "styles" | "radio" | "videos" | "library";
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "discover", label: "Discover" },
+  { id: "karaoke", label: "Karaoke" },
   { id: "styles", label: "Styles" },
   { id: "radio", label: "Radio" },
   { id: "videos", label: "Videos" },
@@ -672,6 +674,12 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
         )}
 
         {tab === "discover" && <YouTubeDiscover active={active} tint={tint} play={play} />}
+        {tab === "karaoke" && (
+          <>
+            {styleChips}
+            <YouTubeKaraoke active={active} tint={tint} style={style} />
+          </>
+        )}
 
         {tab === "radio" && <div className="ym-grid">{radioCards(true)}</div>}
 

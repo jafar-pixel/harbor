@@ -647,3 +647,11 @@ function releaseMediaKeys() {
     }
   }
 }
+
+/** Ask the player to open its full-screen video (Karaoke starts there). */
+export const PLAYER_THEATER_EVENT = "harbor:music-theater";
+export function openPlayerTheater(): void {
+  setPlayerView("full");
+  // The full player mounts first; its full-screen video listens once it's there.
+  window.setTimeout(() => window.dispatchEvent(new Event(PLAYER_THEATER_EVENT)), 60);
+}

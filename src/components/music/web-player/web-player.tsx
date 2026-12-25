@@ -50,6 +50,7 @@ import {
   setAutomix,
   setCrossfade,
   setPlayerView,
+  PLAYER_THEATER_EVENT,
   setSleepTimer,
   setVolume,
   toggleMute,
@@ -60,6 +61,7 @@ import {
   type PlayerState,
 } from "@/lib/music/player/store";
 import { SongSave } from "./song-save";
+import { KaraokeMicControls } from "@/components/music/karaoke/karaoke-mic-controls";
 import "./web-player.css";
 
 const time = (s: number) => {
@@ -91,6 +93,11 @@ export function WebPlayer() {
   const full = player.view === "full";
   // The video over the whole screen; Back or Escape returns to Now Playing.
   const [theater, setTheater] = useState(false);
+  useEffect(() => {
+    const open = () => setTheater(true);
+    window.addEventListener(PLAYER_THEATER_EVENT, open);
+    return () => window.removeEventListener(PLAYER_THEATER_EVENT, open);
+  }, []);
   const showTheater = theater && full && !!track;
   useStageOverSlot(full && !!track && !theater, stage, slot, main);
   useEffect(() => {
@@ -540,7 +547,9 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
       <div className="wp-theater-bottom">
         <Progress player={player} large />
         <div className="wp-theater-row">
-          <span />
+          <div>
+            <KaraokeMicControls compact />
+          </div>
           <Transport player={player} large />
           {track ? <SongSave track={track} compact /> : <span />}
         </div>

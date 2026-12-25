@@ -19,6 +19,7 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -186,6 +187,25 @@ class MainActivity : AppCompatActivity() {
 
             override fun onHideCustomView() = exitFullscreen()
 
+            // Karaoke: the app's own page may use the microphone (the USB mic, when one is
+            // plugged in). Android asks once; nothing else (camera, other sites) is ever granted.
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val ownPage = request.origin?.host == appHost
+                val wantsMic = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                if (!ownPage || !wantsMic) { request.deny(); return }
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    return
+                }
+                pageMicRequest?.deny()
+                pageMicRequest = request
+                pageMicPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pageMicRequest === request) pageMicRequest = null
+            }
+
             // The page's errors, for the crash report (PageTrail cuts addresses to their host).
             override fun onConsoleMessage(message: ConsoleMessage): Boolean {
                 if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
@@ -302,6 +322,15 @@ class MainActivity : AppCompatActivity() {
                 android.widget.Toast.LENGTH_LONG,
             ).show()
         }
+    }
+
+    /** The page's microphone request (Karaoke) waiting for Android's answer. */
+    private var pageMicRequest: PermissionRequest? = null
+
+    private val pageMicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pageMicRequest ?: return@registerForActivityResult
+        pageMicRequest = null
+        if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
     }
 
     private fun startVoiceSearch(): Boolean {
