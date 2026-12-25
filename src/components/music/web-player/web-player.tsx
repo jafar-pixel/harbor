@@ -13,6 +13,7 @@ import {
   Disc3,
   GripVertical,
   ListMusic,
+  MicVocal,
   ListPlus,
   Maximize2,
   Minimize2,
@@ -58,9 +59,11 @@ import {
   toggleQueue,
   toggleShuffle,
   usePlayer,
+  WHO_SINGS_EVENT,
   type PlayerState,
 } from "@/lib/music/player/store";
 import { SongSave } from "./song-save";
+import { WhoSingsButton, WhoSingsCard } from "./who-sings";
 import { KaraokeMicControls } from "@/components/music/karaoke/karaoke-mic-controls";
 import "./web-player.css";
 
@@ -157,6 +160,7 @@ export function WebPlayer() {
               <div className="wp-full-side">
                 <Meta track={track} />
                 <SongSave track={track} />
+                <WhoSingsButton track={track} />
                 <button
                   type="button"
                   className="wp-chip"
@@ -479,25 +483,32 @@ function useLeftGutter(active: boolean): number {
 function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }) {
   const t = useT();
   const [awake, setAwake] = useState(true);
-  const [queue, setQueue] = useState(false);
-  const queueRef = useRef(queue);
-  queueRef.current = queue;
-  // Back or Escape closes Up next first, then the full screen. One press reaches this up to three
-  // times (this view's Escape listener, the app's Back key, and the app's Back again about 0.4 s
-  // later), so the press that closed Up next mustn't also leave the full screen.
+  // The drop-down under the top bar: Up next, or Who's singing?
+  const [panel, setPanel] = useState<"queue" | "who" | null>(null);
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  const togglePanel = (p: "queue" | "who") => setPanel((cur) => (cur === p ? null : p));
+  // Back or Escape closes the drop-down first, then the full screen. One press reaches this up to
+  // three times (this view's Escape listener, the app's Back key, and the app's Back again about
+  // 0.4 s later), so the press that closed the drop-down mustn't also leave the full screen.
   const closedAt = useRef(0);
   const exit = useRef(onExit);
   exit.current = () => {
-    if (queueRef.current) {
-      queueRef.current = false;
+    if (panelRef.current) {
+      panelRef.current = null;
       closedAt.current = performance.now();
-      setQueue(false);
+      setPanel(null);
       return;
     }
     if (performance.now() - closedAt.current < 800) return;
     onExit();
   };
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const ask = () => setPanel("who");
+    window.addEventListener(WHO_SINGS_EVENT, ask);
+    return () => window.removeEventListener(WHO_SINGS_EVENT, ask);
+  }, []);
   useEffect(() => {
     let timer = 0;
     const wake = () => {
@@ -542,7 +553,7 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
     <div
       ref={ref}
       className="wp-theater"
-      data-awake={awake || queue ? "true" : "false"}
+      data-awake={awake || panel ? "true" : "false"}
       role="dialog"
       aria-label={t("Full screen video")}
     >
@@ -555,10 +566,20 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
           <button
             type="button"
             className="wp-chip"
-            data-on={queue}
-            aria-pressed={queue}
+            data-on={panel === "who"}
+            aria-pressed={panel === "who"}
+            aria-label={t("Who's singing?")}
+            onClick={() => togglePanel("who")}
+          >
+            <MicVocal size={18} /> {t("Who's singing?")}
+          </button>
+          <button
+            type="button"
+            className="wp-chip"
+            data-on={panel === "queue"}
+            aria-pressed={panel === "queue"}
             aria-label={t("Up next")}
-            onClick={() => setQueue((q) => !q)}
+            onClick={() => togglePanel("queue")}
           >
             <ListMusic size={18} /> {t("Up next")}
           </button>
@@ -582,9 +603,14 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
           {track ? <SongSave track={track} compact /> : <span />}
         </div>
       </div>
-      {queue && (
+      {panel === "queue" && (
         <div className="wp-theater-queue">
           <QueuePanel player={player} docked />
+        </div>
+      )}
+      {panel === "who" && track && (
+        <div className="wp-theater-queue wp-theater-who">
+          <WhoSingsCard track={track} onClose={() => setPanel(null)} />
         </div>
       )}
     </div>
