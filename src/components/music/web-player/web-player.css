@@ -351,6 +351,24 @@
 .wp-menu > button:focus-visible {
   background: rgba(255, 255, 255, 0.14);
 }
+.wp-menu > button[data-on="true"] {
+  color: var(--wp-accent, #4c9bff);
+  font-weight: 600;
+}
+.wp-menu-head {
+  margin: 8px 14px 4px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.wp-menu-note {
+  max-width: 260px;
+  margin: 8px 14px 4px;
+  color: rgb(255 255 255 / 0.55);
+  font-size: 12px;
+  line-height: 1.4;
+}
 .wp-menu-range {
   display: flex;
   flex-direction: column;

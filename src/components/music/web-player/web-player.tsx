@@ -14,6 +14,7 @@ import {
   GripVertical,
   ListMusic,
   MicVocal,
+  MonitorPlay,
   ListPlus,
   Maximize2,
   Minimize2,
@@ -50,6 +51,7 @@ import {
   seek,
   setAutomix,
   setCrossfade,
+  setPlayerFullScreen,
   setPlayerView,
   PLAYER_THEATER_EVENT,
   setSleepTimer,
@@ -62,6 +64,17 @@ import {
   WHO_SINGS_EVENT,
   type PlayerState,
 } from "@/lib/music/player/store";
+import {
+  AUDIO_QUALITIES,
+  audioQuality,
+  audioQualityLabel,
+  setAudioQuality,
+  setVideoQuality,
+  subscribeVideoQuality,
+  VIDEO_QUALITIES,
+  videoQuality,
+  videoQualityLabel,
+} from "@/lib/music/player/quality";
 import { SongSave } from "./song-save";
 import { WhoSingsButton, WhoSingsCard } from "./who-sings";
 import { KaraokeMicControls } from "@/components/music/karaoke/karaoke-mic-controls";
@@ -103,6 +116,10 @@ export function WebPlayer() {
   }, []);
   const showTheater = theater && full && !!track;
   useStageOverSlot(full && !!track && !theater, stage, slot, main);
+  useEffect(() => {
+    setPlayerFullScreen(showTheater);
+    return () => setPlayerFullScreen(false);
+  }, [showTheater]);
   // Full screen fills the screen whatever the app's size setting: that setting zooms the page
   // (#root), which shrank the video to a box in the middle with the page showing around it.
   useLayoutEffect(() => {
@@ -595,6 +612,7 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
           >
             <ListMusic size={18} /> {t("Up next")}
           </button>
+          <TheaterQuality />
           <button
             type="button"
             className="wp-icon"
@@ -764,9 +782,38 @@ const SLEEP_CHOICES: { label: string; value: number | "song" | null }[] = [
   { label: "End of song", value: "song" },
 ];
 
+function useMusicQuality() {
+  const [quality, setQuality] = useState(() => ({ video: videoQuality(), audio: audioQuality() }));
+  useEffect(
+    () => subscribeVideoQuality(() => setQuality({ video: videoQuality(), audio: audioQuality() })),
+    [],
+  );
+  return quality;
+}
+
+/** Full screen's quality button: each press moves to the next choice (Auto, 1080p, 4K). */
+function TheaterQuality() {
+  const t = useT();
+  const { video } = useMusicQuality();
+  const next = VIDEO_QUALITIES[(VIDEO_QUALITIES.indexOf(video) + 1) % VIDEO_QUALITIES.length];
+  return (
+    <button
+      type="button"
+      className="wp-chip"
+      data-on={video !== "auto"}
+      aria-label={`${t("Quality")}: ${t(videoQualityLabel(video))}`}
+      title={t("Change video quality")}
+      onClick={() => setVideoQuality(next)}
+    >
+      <MonitorPlay size={18} /> {t(videoQualityLabel(video))}
+    </button>
+  );
+}
+
 function Extras({ player }: { player: PlayerState }) {
   const t = useT();
-  const [menu, setMenu] = useState<"sleep" | "fade" | null>(null);
+  const [menu, setMenu] = useState<"sleep" | "fade" | "quality" | null>(null);
+  const quality = useMusicQuality();
   const sleeping = player.sleepAt !== null || player.sleepAfterSong;
   const left = player.sleepAt ? Math.max(0, Math.ceil((player.sleepAt - Date.now()) / 60_000)) : 0;
   return (
@@ -798,6 +845,51 @@ function Extras({ player }: { player: PlayerState }) {
                 onChange={(e) => setCrossfade(Number(e.target.value))}
               />
             </label>
+          </div>
+        )}
+      </div>
+      <div className="wp-menu-wrap">
+        <button
+          type="button"
+          className="wp-chip"
+          data-on={quality.video !== "auto"}
+          aria-expanded={menu === "quality"}
+          onClick={() => setMenu(menu === "quality" ? null : "quality")}
+        >
+          <MonitorPlay size={16} />
+          {t("Quality")} {videoQualityLabel(quality.video)}
+        </button>
+        {menu === "quality" && (
+          <div className="wp-menu" role="group" aria-label={t("Quality")}>
+            <p className="wp-menu-head">{t("Video in full screen")}</p>
+            {VIDEO_QUALITIES.map((q) => (
+              <button
+                key={q}
+                type="button"
+                role="menuitemradio"
+                aria-checked={quality.video === q}
+                data-on={quality.video === q}
+                onClick={() => setVideoQuality(q)}
+              >
+                {t(videoQualityLabel(q))}
+              </button>
+            ))}
+            <p className="wp-menu-head">{t("Sound from Jellyfin")}</p>
+            {AUDIO_QUALITIES.map((q) => (
+              <button
+                key={q}
+                type="button"
+                role="menuitemradio"
+                aria-checked={quality.audio === q}
+                data-on={quality.audio === q}
+                onClick={() => setAudioQuality(q)}
+              >
+                {t(audioQualityLabel(q))}
+              </button>
+            ))}
+            <p className="wp-menu-note">
+              {t("4K plays when the video has it. YouTube's sound follows the video quality.")}
+            </p>
           </div>
         )}
       </div>
