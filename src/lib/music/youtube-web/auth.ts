@@ -306,6 +306,20 @@ export function captureYouTubeConnectLink(): void {
   connectAsked = true;
 }
 export const youtubeConnectAsked = () => connectAsked;
+/** The player's Like or Add to playlist needs a sign in that allows changes: Music opens it. */
+export const YOUTUBE_SIGNIN_EVENT = "harbor:youtube-signin";
+let editAsked = false;
+export function askYouTubeSignIn(): void {
+  connectAsked = true;
+  editAsked = true;
+  window.dispatchEvent(new Event(YOUTUBE_SIGNIN_EVENT));
+}
+/** Read once with takeYouTubeConnectAsk: the sign in was asked for to allow changes. */
+export function takeYouTubeEditAsk(): boolean {
+  const was = editAsked;
+  editAsked = false;
+  return was;
+}
 /** Read once, by the Music hub, to open its sign in. */
 export function takeYouTubeConnectAsk(): boolean {
   const was = connectAsked;

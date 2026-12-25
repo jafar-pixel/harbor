@@ -45,6 +45,9 @@ import {
   connectYouTubeWeb,
   disconnectYouTubeWeb,
   takeYouTubeConnectAsk,
+  takeYouTubeEditAsk,
+  youtubeCanEdit,
+  YOUTUBE_SIGNIN_EVENT,
   useYouTubeWeb,
 } from "@/lib/music/youtube-web/auth";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
@@ -163,8 +166,18 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
   const pairing = useYouTubePairing(signIn, youtube.profile, profileName);
 
   // The web app's /music/connect link (without a TV's pairing) opens the sign in here.
+  // The player's Like or Add to playlist asks for a sign in that allows changes.
+  const [forEdit, setForEdit] = useState(false);
   useEffect(() => {
-    if (active && takeYouTubeConnectAsk()) setSignIn(true);
+    if (!active) return;
+    const open = () => {
+      if (!takeYouTubeConnectAsk()) return;
+      setForEdit(takeYouTubeEditAsk());
+      setSignIn(true);
+    };
+    open();
+    window.addEventListener(YOUTUBE_SIGNIN_EVENT, open);
+    return () => window.removeEventListener(YOUTUBE_SIGNIN_EVENT, open);
   }, [active]);
 
   // First visit without YouTube: offer the sign-in once. It never blocks the music.
@@ -174,9 +187,10 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
       setSignIn(true);
     }
   }, [active, youtube.connected]);
+  const canEdit = youtube.connected && youtubeCanEdit();
   useEffect(() => {
-    if (youtube.connected) setSignIn(false);
-  }, [youtube.connected]);
+    if (youtube.connected && (!forEdit || canEdit)) setSignIn(false);
+  }, [youtube.connected, forEdit, canEdit]);
 
   useEffect(() => {
     if (!active || !youtube.connected) {
@@ -795,7 +809,7 @@ export function YouTubeMusicHub({ active, files }: { active: boolean; files: Rea
           pairing={pairing.pairing}
           pairError={pairing.error}
           profileName={profileName}
-          onSignIn={() => void connectYouTubeWeb()}
+          onSignIn={() => void connectYouTubeWeb(true)}
           onClose={() => setSignIn(false)}
         />
       )}

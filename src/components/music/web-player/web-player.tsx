@@ -59,6 +59,7 @@ import {
   usePlayer,
   type PlayerState,
 } from "@/lib/music/player/store";
+import { SongSave } from "./song-save";
 import "./web-player.css";
 
 const time = (s: number) => {
@@ -148,6 +149,7 @@ export function WebPlayer() {
               </div>
               <div className="wp-full-side">
                 <Meta track={track} />
+                <SongSave track={track} />
                 <button
                   type="button"
                   className="wp-chip"
@@ -199,6 +201,7 @@ export function WebPlayer() {
             <Progress player={player} />
           </div>
           <div className="wp-bar-right">
+            <SongSave track={track} compact />
             <Volume player={player} />
             <button
               type="button"
@@ -536,7 +539,11 @@ function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }
       </div>
       <div className="wp-theater-bottom">
         <Progress player={player} large />
-        <Transport player={player} large />
+        <div className="wp-theater-row">
+          <span />
+          <Transport player={player} large />
+          {track ? <SongSave track={track} compact /> : <span />}
+        </div>
       </div>
     </div>
   );

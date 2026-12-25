@@ -61,3 +61,14 @@ export const moveYouTubeItem = (
     id: itemId,
     snippet: { playlistId, resourceId: { kind: "youtube#video", videoId }, position },
   });
+
+/** Like (or unlike) a video; liked videos are the listener's Liked songs on YouTube Music. */
+export const rateYouTubeVideo = (videoId: string, liked: boolean) =>
+  send("POST", `/videos/rate?id=${encodeURIComponent(videoId)}&rating=${liked ? "like" : "none"}`);
+
+/** Whether the listener has liked this video. */
+export async function youtubeVideoLiked(videoId: string): Promise<boolean> {
+  const out = await send("GET", `/videos/getRating?id=${encodeURIComponent(videoId)}`);
+  const items = (out.items as { rating?: string }[] | undefined) ?? [];
+  return items[0]?.rating === "like";
+}
