@@ -24,8 +24,10 @@ import { startTaskbarProgress } from "@/lib/download/taskbar-progress";
 import { completeBetaReturnPreferences } from "@/lib/updater/beta-return";
 import { captureSharedLink } from "@/lib/shared-link";
 import { captureSpotifyCallback } from "@/lib/music/spotify-web/auth";
-import { captureYouTubeCallback } from "@/lib/music/youtube-web/auth";
+import { captureYouTubeCallback, captureYouTubeConnectLink } from "@/lib/music/youtube-web/auth";
+import { isYouTubePairPage } from "@/lib/music/youtube-web/pair";
 import { watchForStaleBuild } from "@/lib/stale-build";
+import { YouTubePairApp } from "@/views/youtube-pair-app";
 
 // The remote's OK shows on buttons (see lib/press-feedback.ts).
 installPressFeedback();
@@ -33,7 +35,10 @@ installPressFeedback();
 watchForStaleBuild();
 captureSharedLink();
 captureSpotifyCallback();
-captureYouTubeCallback();
+// A phone finishing a TV's YouTube QR sign in gets its own page, without the JL sign in.
+const isYouTubePair = isYouTubePairPage();
+if (!isYouTubePair) captureYouTubeCallback();
+captureYouTubeConnectLink();
 
 let returnPreferencesReady = true;
 
@@ -234,7 +239,9 @@ async function mount() {
     startTaskbarProgress();
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      {isHdrOverlay ? (
+      {isYouTubePair ? (
+        <YouTubePairApp />
+      ) : isHdrOverlay ? (
         <HdrOverlayApp />
       ) : isDjDeck ? (
         <DjDeckApp />
@@ -249,7 +256,9 @@ async function mount() {
       ) : (
         <MainRoot />
       )}
-      {(isModal || isPip || isVideoPip || isCaptions || isDjDeck) && <StartupReady />}
+      {(isModal || isPip || isVideoPip || isCaptions || isDjDeck || isYouTubePair) && (
+        <StartupReady />
+      )}
     </StrictMode>,
   );
 }

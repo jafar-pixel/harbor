@@ -15,6 +15,7 @@ import {
   ListMusic,
   ListPlus,
   Maximize2,
+  Minimize2,
   Moon,
   Pause,
   Play,
@@ -28,6 +29,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import { pushBackHandler } from "@/lib/back-intercept";
 import { useT } from "@/lib/i18n";
 import { isStudioDrag, readStudioDrag, STUDIO_DRAG_TYPE } from "@/lib/music/studio/drag";
 import { trackFromDrag } from "@/lib/music/song-drag";
@@ -86,7 +88,13 @@ export function WebPlayer() {
   const main = useRef<HTMLDivElement>(null);
   const track = player.queue[player.index] ?? null;
   const full = player.view === "full";
-  useStageOverSlot(full && !!track, stage, slot, main);
+  // The video over the whole screen; Back or Escape returns to Now Playing.
+  const [theater, setTheater] = useState(false);
+  const showTheater = theater && full && !!track;
+  useStageOverSlot(full && !!track && !theater, stage, slot, main);
+  useEffect(() => {
+    if (!full) setTheater(false);
+  }, [full]);
 
   useEffect(() => {
     if (stage.current) return attachPlayer(stage.current);
@@ -95,11 +103,11 @@ export function WebPlayer() {
   useEffect(() => {
     if (!full) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPlayerView("mini");
+      if (e.key === "Escape" && !theater) setPlayerView("mini");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [full]);
+  }, [full, theater]);
 
   const shown = !!track;
   const left = useLeftGutter(shown);
@@ -108,6 +116,7 @@ export function WebPlayer() {
       className="wp-root"
       data-view={player.view}
       data-shown={shown ? "true" : "false"}
+      data-theater={showTheater ? "true" : "false"}
       style={{ "--wp-left": `${left}px` } as CSSProperties}
     >
       {full && track && (
@@ -137,7 +146,17 @@ export function WebPlayer() {
                 <h2>{track.title}</h2>
                 <p className="wp-artist">{track.artist}</p>
               </div>
-              <Meta track={track} />
+              <div className="wp-full-side">
+                <Meta track={track} />
+                <button
+                  type="button"
+                  className="wp-chip"
+                  aria-label={t("Watch full screen")}
+                  onClick={() => setTheater(true)}
+                >
+                  <Maximize2 size={18} /> {t("Full screen")}
+                </button>
+              </div>
             </div>
             <Progress player={player} large />
             <div className="wp-full-controls">
@@ -152,9 +171,11 @@ export function WebPlayer() {
       <div
         ref={stage}
         className="wp-stage"
-        onClick={() => !full && setPlayerView("full")}
+        onClick={() => (full ? setTheater(true) : setPlayerView("full"))}
         aria-hidden="true"
       />
+
+      {showTheater && <Theater player={player} onExit={() => setTheater(false)} />}
 
       {shown && !full && (
         <div className="wp-bar" role="region" aria-label={t("Music player")}>
@@ -439,6 +460,86 @@ function useLeftGutter(active: boolean): number {
     };
   }, [active]);
   return left;
+}
+
+/**
+ * The video over the whole screen. The controls show on any key, click or move and fade after a
+ * few quiet seconds, like the movie player; Back or Escape returns to Now Playing.
+ */
+function Theater({ player, onExit }: { player: PlayerState; onExit: () => void }) {
+  const t = useT();
+  const [awake, setAwake] = useState(true);
+  const exit = useRef(onExit);
+  exit.current = onExit;
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setAwake(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setAwake(false), 3500);
+    };
+    const removeBack = pushBackHandler(() => {
+      exit.current();
+      return true;
+    });
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        exit.current();
+        return;
+      }
+      wake();
+    };
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointermove", wake);
+    window.addEventListener("pointerdown", wake);
+    wake();
+    requestAnimationFrame(() =>
+      ref.current?.querySelector<HTMLElement>(".wp-play")?.focus({ preventScroll: true }),
+    );
+    // The browser's own full screen too, where the app runs in a tab.
+    const web = !("__TAURI_INTERNALS__" in window) && !document.fullscreenElement;
+    if (web) void document.documentElement.requestFullscreen?.().catch(() => undefined);
+    return () => {
+      window.clearTimeout(timer);
+      removeBack();
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointermove", wake);
+      window.removeEventListener("pointerdown", wake);
+      if (web && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    };
+  }, []);
+  const track = player.queue[player.index];
+  return (
+    <div
+      ref={ref}
+      className="wp-theater"
+      data-awake={awake ? "true" : "false"}
+      role="dialog"
+      aria-label={t("Full screen video")}
+    >
+      <div className="wp-theater-top">
+        <div className="wp-theater-titles">
+          <p className="wp-theater-title">{track?.title}</p>
+          <p className="wp-theater-artist">{track?.artist}</p>
+        </div>
+        <button
+          type="button"
+          className="wp-icon"
+          aria-label={t("Exit full screen")}
+          onClick={onExit}
+        >
+          <Minimize2 size={24} />
+        </button>
+      </div>
+      <div className="wp-theater-bottom">
+        <Progress player={player} large />
+        <Transport player={player} large />
+      </div>
+    </div>
+  );
 }
 
 function Meta({ track }: { track: NonNullable<PlayerState["queue"][number]> }) {

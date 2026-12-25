@@ -10,6 +10,7 @@ import {
   musicLinkState,
   subscribeMusicLinks,
   useMusicLinks,
+  youtubeProfileKey,
 } from "../account-link";
 
 /**
@@ -31,6 +32,23 @@ const EDIT_KEY = "jl.youtube.web.edit.v1";
 const TOKEN_KEY = "jl.youtube.web.v1";
 const LINKED_KEY = "jl.youtube.web.linked.v1";
 const PENDING_KEY = "jl.youtube.web.pending.v1";
+/** A sign in kept on this device belongs to the profile that made it, like the account's. */
+const profileKey = (base: string) => `${base}:${youtubeProfileKey()}`;
+// Before sign ins were per profile they were kept once for the device: the profile that is
+// watching now keeps it.
+if (typeof window !== "undefined") {
+  try {
+    for (const base of [EDIT_KEY, TOKEN_KEY, LINKED_KEY]) {
+      const old = localStorage.getItem(base);
+      if (old === null) continue;
+      if (localStorage.getItem(profileKey(base)) === null)
+        localStorage.setItem(profileKey(base), old);
+      localStorage.removeItem(base);
+    }
+  } catch {
+    // Storage blocked: nothing kept to move.
+  }
+}
 
 /** Where Google sends a redirect sign in back to; registered on the Google OAuth client. */
 export const YOUTUBE_WEB_CALLBACK_PATH = "/music/youtube-callback";
@@ -52,6 +70,8 @@ type Token = { access: string; expiresAt: number };
 export type YouTubeWebState = {
   /** A usable token right now. */
   connected: boolean;
+  /** Whose YouTube it is (see youtubeProfileKey); it changes when another profile watches. */
+  profile: string;
   /** Signed in before; the token ran out and Reconnect will bring it back. */
   linked: boolean;
   error: string | null;
@@ -63,7 +83,7 @@ type GoogleWindow = Window & {
 
 function readToken(): Token | null {
   try {
-    const v = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "null") as Token | null;
+    const v = JSON.parse(localStorage.getItem(profileKey(TOKEN_KEY)) ?? "null") as Token | null;
     return v && typeof v.access === "string" && v.expiresAt > Date.now() + 60_000 ? v : null;
   } catch {
     return null;
@@ -72,7 +92,7 @@ function readToken(): Token | null {
 
 function readLinked(): boolean {
   try {
-    return localStorage.getItem(LINKED_KEY) === "1";
+    return localStorage.getItem(profileKey(LINKED_KEY)) === "1";
   } catch {
     return false;
   }
@@ -88,6 +108,7 @@ const accountMode = () => accountLinksOn() && musicLinkState().youtubeServer;
 // The account may already hold the sign in when this loads (no change event follows).
 let state: YouTubeWebState = {
   connected: !!readToken() || accountLinked(),
+  profile: youtubeProfileKey(),
   linked: readLinked() || accountLinked(),
   error: null,
 };
@@ -115,7 +136,7 @@ export function youtubeCanEdit(): boolean {
   try {
     if (accountLinked())
       return /auth\/youtube(\s|$)/.test(musicLinkState().links.youtube?.scope ?? "");
-    return localStorage.getItem(EDIT_KEY) === "1" && !!readToken();
+    return localStorage.getItem(profileKey(EDIT_KEY)) === "1" && !!readToken();
   } catch {
     return false;
   }
@@ -158,8 +179,8 @@ export function disconnectYouTubeWeb(): void {
   if (token) (window as GoogleWindow).google?.accounts?.oauth2?.revoke(token.access);
   memory = null;
   try {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(LINKED_KEY);
+    localStorage.removeItem(profileKey(TOKEN_KEY));
+    localStorage.removeItem(profileKey(LINKED_KEY));
   } catch {
     /* nothing stored */
   }
@@ -191,8 +212,21 @@ function hasToken(): boolean {
 
 subscribeMusicLinks(() => {
   const connected = hasToken();
-  if (connected !== state.connected) set({ connected, linked: connected || readLinked() });
+  const profile = youtubeProfileKey();
+  if (connected !== state.connected || profile !== state.profile)
+    set({ connected, profile, linked: connected || readLinked() });
 });
+if (typeof window !== "undefined")
+  window.addEventListener("harbor:active-profile-changed", () => {
+    memory = null;
+    const connected = hasToken();
+    set({
+      connected,
+      profile: youtubeProfileKey(),
+      linked: connected || readLinked(),
+      error: null,
+    });
+  });
 
 function randomState(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -252,6 +286,35 @@ export function takeYouTubeReturn(): boolean {
   returned = false;
   return was;
 }
+
+/** The JL web app, where a phone finishes a TV's YouTube sign in. VITE_JL_WEB_URL swaps it. */
+export const JL_WEB_URL = (
+  (import.meta.env.VITE_JL_WEB_URL as string | undefined)?.trim() || "https://watch.jl-stream.com"
+).replace(/\/+$/, "");
+/** The TV's QR opens this on a phone: Music, with the YouTube sign in ready. */
+export const YOUTUBE_CONNECT_PATH = "/music/connect";
+export const youtubeConnectUrl = () => `${JL_WEB_URL}${YOUTUBE_CONNECT_PATH}`;
+let connectAsked = false;
+
+/** Opened from the TV's QR: remember it before the router rewrites the address (see main.tsx). */
+export function captureYouTubeConnectLink(): void {
+  if (typeof window === "undefined") return;
+  if (window.location.pathname.replace(/\/+$/, "") !== YOUTUBE_CONNECT_PATH) return;
+  // A TV's pairing is finished by its own page (youtube-pair-app), not the app.
+  if (new URLSearchParams(window.location.search).get("pair")) return;
+  window.history.replaceState(window.history.state, "", "/");
+  connectAsked = true;
+}
+export const youtubeConnectAsked = () => connectAsked;
+/** Read once, by the Music hub, to open its sign in. */
+export function takeYouTubeConnectAsk(): boolean {
+  const was = connectAsked;
+  connectAsked = false;
+  return was;
+}
+
+/** Whether a sign in here is kept on the JL account, so the account's other devices get it too. */
+export const youtubeSignInSharesAccount = () => accountMode();
 
 /** Read Google's answer before the router boots and rewrites the address (see main.tsx). */
 export function captureYouTubeCallback(): void {
@@ -327,9 +390,9 @@ async function finishGoogleSignIn(
       const token = { access: answer.token, expiresAt: Date.now() + answer.expiresIn * 1000 };
       memory = token;
       try {
-        localStorage.setItem(TOKEN_KEY, JSON.stringify(token));
-        localStorage.setItem(LINKED_KEY, "1");
-        if (pending.edit) localStorage.setItem(EDIT_KEY, "1");
+        localStorage.setItem(profileKey(TOKEN_KEY), JSON.stringify(token));
+        localStorage.setItem(profileKey(LINKED_KEY), "1");
+        if (pending.edit) localStorage.setItem(profileKey(EDIT_KEY), "1");
       } catch {
         /* storage blocked: the sign in lasts this page */
       }

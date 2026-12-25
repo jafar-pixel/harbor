@@ -1,12 +1,23 @@
 import { useSyncExternalStore } from "react";
+import { activeProfileId } from "@/lib/active-profile-id";
 import { currentJlSession, jlFunction, jlRest, subscribeJlSession } from "@/lib/jl/account/client";
+import { syncIdFor } from "@/lib/profile-sync/id-map";
 
 /**
  * YouTube and Spotify sign ins kept with the JL account (supabase/functions/music-link). A
  * listener connects once; every device signed in to the same account gets short-lived access
  * tokens from the server, which keeps the refresh token. Without a JL account the browser keeps
  * its own sign in, as before.
+ *
+ * YouTube belongs to the profile, not the account: each person on the account signs in with
+ * their own Google account, and switching profiles switches whose music plays.
  */
+
+/** Whose YouTube this is: the profile's synced id (the same person on every device), else its id here. */
+export function youtubeProfileKey(): string {
+  const local = activeProfileId();
+  return syncIdFor(local) ?? `local:${local}`;
+}
 
 export type MusicProvider = "spotify" | "youtube";
 export type MainService = "youtube" | "spotify";
@@ -56,7 +67,11 @@ export class MusicLinkError extends Error {
 async function call<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
   const res = await jlFunction("music-link", {
     method: "POST",
-    body: JSON.stringify({ action, ...body }),
+    body: JSON.stringify({
+      action,
+      ...body,
+      ...(body.provider === "youtube" ? { profile: youtubeProfileKey() } : {}),
+    }),
   });
   const out = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) {
@@ -155,11 +170,16 @@ export function refreshMusicLinks(): Promise<void> {
     const started = Date.now();
     try {
       const out = await call<{
-        links: { provider: MusicProvider; scope: string }[];
+        links: { provider: MusicProvider; profile?: string; scope: string }[];
         youtubeServer: boolean;
       }>("status");
       const links: Links = {};
-      for (const l of out.links) links[l.provider] = { scope: l.scope };
+      const profile = youtubeProfileKey();
+      for (const l of out.links) {
+        // Another profile's YouTube is theirs, not this one's.
+        if (l.provider === "youtube" && (l.profile ?? "") !== profile) continue;
+        links[l.provider] = { scope: l.scope };
+      }
       const prefs = await jlRest("music_prefs?select=main_service", { method: "GET" })
         .then((r) => (r.ok ? (r.json() as Promise<{ main_service: MainService }[]>) : []))
         .catch(() => []);
@@ -182,6 +202,16 @@ export function refreshMusicLinks(): Promise<void> {
     }
   })();
   return loading;
+}
+
+/** A TV's QR sign in: whoever scans it signs in to Google for this profile on their phone. */
+export function startYouTubePairing(label: string): Promise<{ pair: string; expiresIn: number }> {
+  return call("pair_start", { profile: youtubeProfileKey(), label });
+}
+export function youtubePairingStatus(
+  pair: string,
+): Promise<{ done: boolean; error: string | null }> {
+  return call("pair_status", { pair });
 }
 
 /** The server can't keep YouTube sign ins after all (Google refused its client secret). */
@@ -211,4 +241,14 @@ if (typeof window !== "undefined") {
   };
   subscribeJlSession(check);
   check();
+  // A different person is watching: drop the last profile's YouTube and ask for this one's.
+  window.addEventListener("harbor:active-profile-changed", () => {
+    delete tokens.youtube;
+    delete rememberedAt.youtube;
+    delete inflight.youtube;
+    const links = { ...state.links };
+    delete links.youtube;
+    set({ links });
+    void refreshMusicLinks();
+  });
 }

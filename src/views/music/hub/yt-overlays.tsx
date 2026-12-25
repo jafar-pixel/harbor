@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Mic, Plus, X } from "lucide-react";
 import { pushBackHandler } from "@/lib/back-intercept";
@@ -12,6 +12,7 @@ import {
   type Station,
 } from "@/lib/music/hub/styles";
 import { startTvVoiceSearch, tvVoiceSearchAvailable } from "@/lib/tv-keyboard";
+import { QR_DARK, QR_LIGHT, buildHandoffQr } from "@/lib/tv-handoff/handoff-qr";
 import { cachedSearch, songArt } from "./yt-search";
 
 /**
@@ -75,14 +76,33 @@ function Layer({
  * The sign-in screen for YouTube Music subscribers: their music behind a wall of album art.
  * Optional: browsing without signing in plays charts, styles and radio all the same.
  */
+/** Literal black on white: a phone camera reads contrast, not the theme. */
+function PairQr({ url }: { url: string }) {
+  const qr = useMemo(() => buildHandoffQr(url), [url]);
+  if (!qr) return null;
+  return (
+    <svg viewBox={qr.viewBox} shapeRendering="crispEdges" role="img" aria-hidden="true">
+      <rect width={qr.extent} height={qr.extent} rx={1.5} fill={QR_LIGHT} />
+      <path d={qr.path} fill={QR_DARK} />
+    </svg>
+  );
+}
+
 export function YouTubeSignIn({
   art,
   error,
+  pairing,
+  pairError,
+  profileName,
   onSignIn,
   onClose,
 }: {
   art: string[];
   error: string | null;
+  /** The QR for signing in on a phone, when the account can keep the sign in. */
+  pairing: { url: string } | null;
+  pairError: string | null;
+  profileName: string;
   onSignIn: () => void;
   onClose: () => void;
 }) {
@@ -118,6 +138,29 @@ export function YouTubeSignIn({
         <p className="ym-signin-note">
           {t("No subscription? You can still search, browse styles and play radio.")}
         </p>
+        {pairing && (
+          <div className="ym-pair">
+            <div className="ym-pair-qr">
+              <PairQr url={pairing.url} />
+            </div>
+            <div className="ym-pair-copy">
+              <h3>{t("Sign in on your phone")}</h3>
+              <p>
+                {profileName
+                  ? t(
+                      "Scan with your phone's camera and choose your own Google account. It connects {name}'s profile.",
+                      { name: profileName },
+                    )
+                  : t("Scan with your phone's camera and choose your own Google account.")}
+              </p>
+              {pairError ? (
+                <p className="ym-error">{pairError}</p>
+              ) : (
+                <p className="ym-pair-wait">{t("Waiting for your phone…")}</p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </Layer>
   );
