@@ -9,7 +9,9 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.util.Log
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -71,7 +73,11 @@ class MainActivity : AppCompatActivity() {
             ).show()
             return@registerForActivityResult
         }
-        if (!isAppUrl(web.url)) return@registerForActivityResult
+        deliverVoiceText(text)
+    }
+
+    private fun deliverVoiceText(text: String) {
+        if (!isAppUrl(web.url)) return
         // The spoken words are the typing, so no on-screen keyboard comes up over the results.
         lastKeyFromKeyboard = true
         web.requestFocus()
@@ -343,7 +349,91 @@ class MainActivity : AppCompatActivity() {
         return openSpeechPrompt()
     }
 
+    private var recognizer: SpeechRecognizer? = null
+    private var listeningToast: android.widget.Toast? = null
+
+    private fun voiceToast(message: String, long: Boolean = false) {
+        listeningToast?.cancel()
+        listeningToast = android.widget.Toast.makeText(
+            this,
+            message,
+            if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT,
+        ).also { it.show() }
+    }
+
+    /**
+     * Listens in the app itself rather than through Google's voice window. On the Shield that
+     * window refuses to record when another app opens it ("recognition service without
+     * RECORD_AUDIO"), so it closed hearing nothing; here the app asking is this one, in front,
+     * holding the microphone permission.
+     */
+    private fun listenInApp(): Boolean {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return false
+        recognizer?.destroy()
+        val sr = SpeechRecognizer.createSpeechRecognizer(this)
+        recognizer = sr
+        sr.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = voiceToast("Listening… say what to search for")
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() = voiceToast("Searching…")
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+
+            override fun onResults(results: Bundle?) {
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                Log.i("JLVoice", "in-app speech: words=${text?.length ?: 0}")
+                finishListening()
+                if (text.isNullOrEmpty()) {
+                    voiceToast("Didn't catch that. Press the mic and try again.", long = true)
+                } else {
+                    listeningToast?.cancel()
+                    deliverVoiceText(text)
+                }
+            }
+
+            override fun onError(error: Int) {
+                Log.i("JLVoice", "in-app speech error=$error")
+                finishListening()
+                val message = when (error) {
+                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                        "Didn't catch that. Press the mic and try again."
+                    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
+                        "Voice search couldn't reach Google. Check the internet and try again."
+                    SpeechRecognizer.ERROR_AUDIO -> "The microphone didn't send any sound (error $error)."
+                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                        "Voice search isn't allowed to use the microphone (error $error)."
+                    else -> "Voice search stopped (error $error). Try again."
+                }
+                voiceToast(message, long = true)
+            }
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        return try {
+            sr.startListening(intent)
+            true
+        } catch (e: RuntimeException) {
+            Log.w("JLVoice", "in-app speech didn't start", e)
+            finishListening()
+            false
+        }
+    }
+
+    private fun finishListening() {
+        recognizer?.destroy()
+        recognizer = null
+    }
+
     private fun openSpeechPrompt(): Boolean {
+        if (listenInApp()) return true
+        return openGoogleSpeechWindow()
+    }
+
+    private fun openGoogleSpeechWindow(): Boolean {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PROMPT, "Search JL Media Vision")
@@ -501,6 +591,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         super.onStop()
+        finishListening()
         // Frees the decoder and the provider connection (IPTV accounts often allow only one).
         nativePlayer.stop("background")
         CookieManager.getInstance().flush()
