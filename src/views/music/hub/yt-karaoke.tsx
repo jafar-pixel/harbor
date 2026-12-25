@@ -19,24 +19,67 @@ export function karaokeOnly(songs: HubSong[]): HubSong[] {
   return sing.length ? sing : songs;
 }
 
-function useKaraokeRow(active: boolean, key: string, query: string) {
+/**
+ * Sing along with the singer: lyric videos of the original recording (the beat and the vocal, the
+ * words on screen) and karaoke videos that keep a guide vocal. Beat-only versions are left out.
+ */
+export function withSingingOnly(songs: HubSong[]): HubSong[] {
+  const guide = /with (?:lead |guide )?vocals?|guide vocals?|vocal guide/i;
+  const sing = songs.filter((s) => {
+    if (guide.test(s.title)) return true;
+    if (/instrumental|no vocals?|without vocals|backing track|off[ -]?vocal|karaoke/i.test(s.title))
+      return false;
+    return /lyric|sing[\s-]?along/i.test(s.title);
+  });
+  return sing.length ? sing : songs;
+}
+
+/** Beat only (karaoke versions) or with singing (the singer stays in), kept on this device. */
+export type KaraokeMode = "beat" | "vocals";
+const MODE_KEY = "jl.music.karaoke-mode.v1";
+const savedMode = (): KaraokeMode => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "vocals" ? "vocals" : "beat";
+  } catch {
+    return "beat";
+  }
+};
+
+const QUERIES: Record<KaraokeMode, { song: string; style: string; party: string; duets: string }> =
+  {
+    beat: {
+      song: "{q} karaoke",
+      style: "{style} karaoke songs with lyrics",
+      party: "best karaoke party songs with lyrics",
+      duets: "karaoke duets with lyrics",
+    },
+    vocals: {
+      song: "{q} lyrics",
+      style: "{style} songs lyrics video",
+      party: "best sing along party songs lyrics",
+      duets: "duet songs lyrics video",
+    },
+  };
+
+function useKaraokeRow(active: boolean, key: string, query: string, mode: KaraokeMode) {
   const [songs, setSongs] = useState<HubSong[]>([]);
   useEffect(() => {
     if (!active) return;
     let live = true;
-    cachedSearch(key, query)
-      .then((s) => live && setSongs(karaokeOnly(s)))
+    const keep = mode === "vocals" ? withSingingOnly : karaokeOnly;
+    cachedSearch(`${key}:${mode}`, query)
+      .then((s) => live && setSongs(keep(s)))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [active, key, query]);
+  }, [active, key, query, mode]);
   return songs;
 }
 
 /**
- * Karaoke: find any song's karaoke version (the lyrics are in the video) and sing along with the
- * USB mic through the speakers. A song opens straight into the full-screen video, where the mic's
+ * Karaoke: find any song's karaoke version (the lyrics are in the video), or with "With singing"
+ * its lyric video so the singer sings too, and sing along with the USB mic through the speakers. A song opens straight into the full-screen video, where the mic's
  * volume and mute stay in reach.
  */
 export function YouTubeKaraoke({
@@ -54,13 +97,26 @@ export function YouTubeKaraoke({
   const [asked, setAsked] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [mode, setModeState] = useState<KaraokeMode>(savedMode);
+  const setMode = (m: KaraokeMode) => {
+    setModeState(m);
+    setResults(null);
+    setError(null);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      /* Private mode: this visit only. */
+    }
+  };
+  const words = QUERIES[mode];
   const styleRow = useKaraokeRow(
     active,
     `karaoke:style:${style.id}`,
-    `${style.label} karaoke songs with lyrics`,
+    words.style.replace("{style}", style.label),
+    mode,
   );
-  const party = useKaraokeRow(active, "karaoke:party", "best karaoke party songs with lyrics");
-  const duets = useKaraokeRow(active, "karaoke:duets", "karaoke duets with lyrics");
+  const party = useKaraokeRow(active, "karaoke:party", words.party, mode);
+  const duets = useKaraokeRow(active, "karaoke:duets", words.duets, mode);
 
   const sing = (songs: HubSong[], at: number, label: string) => {
     if (!songs.length) return;
@@ -75,9 +131,9 @@ export function YouTubeKaraoke({
     setBusy(true);
     setError(null);
     setAsked(q);
-    cachedSearch(`karaoke:q:${q.toLowerCase()}`, `${q} karaoke`)
+    cachedSearch(`karaoke:q:${mode}:${q.toLowerCase()}`, words.song.replace("{q}", q))
       .then((songs) => {
-        const list = karaokeOnly(songs);
+        const list = mode === "vocals" ? withSingingOnly(songs) : karaokeOnly(songs);
         setResults(list);
         if (!list.length) setError(t("No karaoke version was found. Try the artist's name too."));
       })
@@ -108,6 +164,24 @@ export function YouTubeKaraoke({
           <Mic2 size={22} aria-hidden="true" /> {t("Karaoke")}
         </h2>
         <KaraokeMicControls />
+        <div className="ym-chips" role="group" aria-label={t("How to sing")}>
+          <button
+            type="button"
+            className="ym-chip"
+            aria-pressed={mode === "beat"}
+            onClick={() => setMode("beat")}
+          >
+            {t("Beat only")}
+          </button>
+          <button
+            type="button"
+            className="ym-chip"
+            aria-pressed={mode === "vocals"}
+            onClick={() => setMode("vocals")}
+          >
+            {t("With singing")}
+          </button>
+        </div>
         <form className="ym-search ym-discover-search" role="search" onSubmit={submit}>
           <Search size={24} aria-hidden="true" />
           <label className="sr-only" htmlFor="ym-karaoke-input">
@@ -129,9 +203,9 @@ export function YouTubeKaraoke({
         {error && <p className="ym-muted">{error}</p>}
       </section>
       {results && row(t("Sing “{q}”", { q: asked }), `q:${asked}`, results)}
-      {row(t("{style} karaoke", { style: style.label }), `style:${style.id}`, styleRow)}
-      {row(t("Party favorites"), "party", party)}
-      {row(t("Duets"), "duets", duets)}
+      {row(t("{style} karaoke", { style: style.label }), `style:${style.id}:${mode}`, styleRow)}
+      {row(t("Party favorites"), `party:${mode}`, party)}
+      {row(t("Duets"), `duets:${mode}`, duets)}
     </div>
   );
 }
