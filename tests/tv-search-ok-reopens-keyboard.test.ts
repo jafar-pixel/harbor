@@ -22,3 +22,12 @@ test("a speech prompt that returns no words says so", () => {
     /android\.speech\.action\.RECOGNIZE_SPEECH/,
   );
 });
+
+test("voice search asks for the microphone before opening the speech prompt", () => {
+  assert.match(
+    readFileSync("android-tv/app/src/main/AndroidManifest.xml", "utf8"),
+    /<uses-permission android:name="android\.permission\.RECORD_AUDIO" \/>/,
+  );
+  assert.match(main, /checkSelfPermission\(android\.Manifest\.permission\.RECORD_AUDIO\)/);
+  assert.match(main, /micPermission\.launch\(android\.Manifest\.permission\.RECORD_AUDIO\)/);
+});
