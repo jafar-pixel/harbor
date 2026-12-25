@@ -327,6 +327,18 @@ class MainActivity : AppCompatActivity() {
                 "Voice search needs the microphone. Allow it in Settings > Apps > JL Media Vision > Permissions.",
                 android.widget.Toast.LENGTH_LONG,
             ).show()
+            // Declined before, Android stops asking and refuses at once: every mic press failed
+            // silently. Open the app's own permission page so the viewer can turn it on there.
+            if (!shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+                try {
+                    startActivity(
+                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", packageName, null)),
+                    )
+                } catch (e: RuntimeException) {
+                    Log.w("JLVoice", "couldn't open the app's settings", e)
+                }
+            }
         }
     }
 
