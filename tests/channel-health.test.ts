@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { healthKey, healthOf } from "../src/lib/iptv/channel-health.ts";
+import {
+  channelHealth,
+  forgetChannelProblems,
+  healthKey,
+  healthOf,
+  recordChannelChoppy,
+  recordChannelResult,
+  resetChannelHealth,
+} from "../src/lib/iptv/channel-health.ts";
 import type { IptvChannel } from "../src/lib/iptv/types.ts";
 import { nextFeed } from "../src/views/player/hooks/use-live-failover.ts";
 
@@ -89,4 +97,37 @@ test("live failover: a picture that freezes mid-game stalls too", async () => {
   for (let s = 1; s <= 30; s += 1) p = stepProgress(p, s, s * 1000, false);
   for (let s = 31; s <= 55; s += 1) p = stepProgress(p, 30, s * 1000, false);
   assert.equal(isStalled(p, 30_000 + LIVE_STALL_MS), true);
+});
+
+test("a run of different channels failing is the device's fault, undone when one plays", () => {
+  resetChannelHealth();
+  const t0 = 1_000_000;
+  recordChannelResult("http://x/known", true, t0 - 1000);
+  recordChannelResult("http://x/known", false, t0);
+  recordChannelChoppy("http://x/b", t0 + 1000);
+  recordChannelResult("http://x/c", false, t0 + 2000);
+  assert.equal(channelHealth("http://x/known", t0 + 2500), "failing");
+  recordChannelResult("http://x/d", true, t0 + 3000);
+  assert.equal(channelHealth("http://x/known", t0 + 3500), "working");
+  assert.equal(channelHealth("http://x/b", t0 + 3500), "unknown");
+  assert.equal(channelHealth("http://x/c", t0 + 3500), "unknown");
+});
+
+test("one channel failing on its own still counts", () => {
+  resetChannelHealth();
+  const t0 = 2_000_000;
+  recordChannelResult("http://x/bad", false, t0);
+  recordChannelResult("http://x/good", true, t0 + 1000);
+  assert.equal(channelHealth("http://x/bad", t0 + 2000), "failing");
+});
+
+test("forgetChannelProblems keeps what played and drops failures", () => {
+  resetChannelHealth();
+  const t0 = 3_000_000;
+  recordChannelResult("http://x/a", true, t0);
+  recordChannelResult("http://x/a", false, t0 + 1);
+  recordChannelResult("http://x/z", false, t0 + 2);
+  forgetChannelProblems();
+  assert.equal(channelHealth("http://x/a", t0 + 3), "working");
+  assert.equal(channelHealth("http://x/z", t0 + 3), "unknown");
 });

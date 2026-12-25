@@ -64,15 +64,41 @@ export function healthKey(url: string): string {
   return url.split(/[?#]/)[0].trim();
 }
 
+/**
+ * Problems since the last channel that played, with each channel's record from before. When
+ * several different channels fail in a row, the device was at fault (on a Shield, a USB mic took
+ * the sound and every channel spun), not the channels: once one plays again, those marks are
+ * undone, so the channels carrying a game aren't sent to the back for days.
+ */
+let streak: { key: string; at: number; before: ChannelHealthEntry | undefined }[] = [];
+const STREAK_WINDOW_MS = 30 * 60_000;
+const STREAK_CHANNELS = 3;
+
+function noteProblem(key: string, before: ChannelHealthEntry | undefined, now: number): void {
+  streak = streak.filter((e) => now - e.at < STREAK_WINDOW_MS);
+  // The first record seen is the one to put back.
+  if (!streak.some((e) => e.key === key)) streak.push({ key, at: now, before });
+}
+
 /** Records one real play: it started (ok) or failed before showing a picture. */
 export function recordChannelResult(url: string, ok: boolean, now = Date.now()): void {
   if (!url) return;
   const map = { ...load() };
   const key = healthKey(url);
   const prev = map[key] ?? { ok: 0, fail: 0, lastOkAt: 0, lastFailAt: 0 };
-  map[key] = ok
-    ? { ...prev, ok: prev.ok + 1, lastOkAt: now }
-    : { ...prev, fail: prev.fail + 1, lastFailAt: now };
+  if (ok) {
+    const recent = streak.filter((e) => now - e.at < STREAK_WINDOW_MS && e.key !== key);
+    if (recent.length >= STREAK_CHANNELS)
+      for (const e of recent) {
+        if (e.before) map[e.key] = e.before;
+        else delete map[e.key];
+      }
+    streak = [];
+    map[key] = { ...prev, ok: prev.ok + 1, lastOkAt: now };
+  } else {
+    noteProblem(key, map[key], now);
+    map[key] = { ...prev, fail: prev.fail + 1, lastFailAt: now };
+  }
   save(map);
 }
 
@@ -82,7 +108,19 @@ export function recordChannelChoppy(url: string, now = Date.now()): void {
   const map = { ...load() };
   const key = healthKey(url);
   const prev = map[key] ?? { ok: 0, fail: 0, lastOkAt: 0, lastFailAt: 0 };
+  noteProblem(key, map[key], now);
   map[key] = { ...prev, choppyAt: now };
+  save(map);
+}
+
+/** Forgets every failure and buffering mark (Settings › Storage); what played stays known. */
+export function forgetChannelProblems(): void {
+  const map = { ...load() };
+  for (const [key, e] of Object.entries(map)) {
+    if (e.lastOkAt > 0) map[key] = { ok: e.ok, fail: 0, lastOkAt: e.lastOkAt, lastFailAt: 0 };
+    else delete map[key];
+  }
+  streak = [];
   save(map);
 }
 
@@ -117,5 +155,6 @@ export function useChannelHealthVersion(): number {
 /** Test hook: forget everything. */
 export function resetChannelHealth(): void {
   cache = {};
+  streak = [];
   version += 1;
 }

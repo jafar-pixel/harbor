@@ -14,6 +14,7 @@ import { clearResurfaceCache } from "@/lib/cw-resurface";
 import { Section } from "./shared";
 import { ROW_DESC, SettingGroup, SettingRow } from "./kit";
 import { TempFilesCard } from "./temp-files-card";
+import { forgetChannelProblems } from "@/lib/iptv/channel-health";
 
 const CLEAR_BTN =
   "harbor-press-pop flex h-11 shrink-0 items-center gap-2 rounded-[8px] border px-4 text-[15px] font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -381,6 +382,16 @@ export function StoragePanel() {
                 clearEpg();
                 clearPlaylistCache();
                 clearSeriesInfoCache();
+                refresh();
+              }}
+            />
+            <ClearRow
+              title={t("Channel problems")}
+              sub={t(
+                "Live channels that failed or kept buffering on this device go last in Sports and Live TV for 3 days. Clear to give them another chance.",
+              )}
+              onClear={() => {
+                forgetChannelProblems();
                 refresh();
               }}
             />
