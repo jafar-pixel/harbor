@@ -11,7 +11,12 @@
 // Callers must be signed in to JL (the platform verifies the JWT before this runs).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
-const AUDD_API_TOKEN = Deno.env.get("AUDD_API_TOKEN") ?? "";
+// The shared AudD key, under whichever of the usual names it was saved as.
+const AUDD_API_TOKEN =
+  ["AUDD_API_TOKEN", "AUDD_API_KEY", "AUDD_API", "AUDD_TOKEN", "AUDD_KEY", "AUDD"]
+    .map((name) => Deno.env.get(name) ?? "")
+    .find((v) => v.trim())
+    ?.trim() ?? "";
 const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
 const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") ?? "";
 const OPENAI_MODEL = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
