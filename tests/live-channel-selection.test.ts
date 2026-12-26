@@ -18,13 +18,10 @@ const game: SportsGame = {
 
 test("a match does not supply streams when no playlist channels are connected", () => {
   const index = buildSportsChannelIndex([]);
-  assert.deepEqual(
-    matchChannelsForGame(game, index, {
-      attachedIds: ["saved-channel-that-no-longer-exists"],
-      broadcastNames: ["ESPN"],
-    }),
-    [],
-  );
+  assert.deepEqual(matchChannelsForGame(game, index, {
+    attachedIds: ["saved-channel-that-no-longer-exists"],
+    broadcastNames: ["ESPN"],
+  }), []);
 });
 
 test("an attached match channel retains the user's playlist URL", () => {
@@ -46,50 +43,4 @@ test("an attached match channel retains the user's playlist URL", () => {
   assert.equal(matches[0].channel, channel);
   assert.equal(matches[0].channel.url, channel.url);
   assert.equal(matches[0].attached, true);
-});
-
-test("a game on FOX picks the viewer's FOX station ahead of a PPV feed naming the game", () => {
-  const ch = (id: string, name: string, group: string): IptvChannel => ({
-    id,
-    name,
-    group,
-    url: `https://playlist.example.invalid/${id}.ts`,
-    tvgId: null,
-    logo: null,
-    catchupSource: null,
-    durationSec: null,
-    attrs: {},
-  });
-  const team = (name: string, abbr: string) => ({
-    id: abbr,
-    name,
-    abbr,
-    logo: "",
-    score: "0",
-    winner: false,
-  });
-  const nfl: SportsGame = {
-    ...game,
-    home: team("Chicago Bears", "CHI"),
-    away: team("Green Bay Packers", "GB"),
-  };
-  const index = buildSportsChannelIndex([
-    ch(
-      "ppv",
-      "US (ESPN+ 030) | Football: NFL Football: Green Bay Packers vs. Chicago Bears",
-      "US| ESPN+ PPV",
-    ),
-    ch("fox", "US: FOX 12 (KPTV) PORTLAND HD", "US| LOCALS"),
-    ch("espn", "US: ESPN FHD", "US| SPORTS"),
-  ]);
-  const matches = matchChannelsForGame(nfl, index, {
-    broadcastNames: ["FOX"],
-    health: () => "unknown",
-    language: "en",
-  });
-  assert.equal(matches[0].channel.id, "fox");
-  assert.ok(
-    matches.findIndex((m) => m.channel.id === "fox") <
-      matches.findIndex((m) => m.channel.id === "ppv"),
-  );
 });

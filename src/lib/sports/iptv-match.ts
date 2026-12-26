@@ -3,7 +3,7 @@ import { createEventChannelMatcher } from "./event-match";
 import { yieldToBrowser } from "@/lib/yield-to-browser";
 import { deviceMaxHeight } from "./device-height";
 import { channelHealth, type ChannelHealth } from "@/lib/iptv/channel-health";
-import { agentArea, agentEdit, agentLabel, channelAreaFit, networkKey } from "./agent/store";
+import { agentEdit, agentLabel, channelAreaFit, networkKey } from "./agent/store";
 import { hasArabic, normalizeArabic } from "@/lib/iptv/rtl";
 import type { IptvChannel, EpgProgram } from "@/lib/iptv/types";
 import type { LeagueDef, SportsGame, SportsSide } from "@/lib/sports/espn";
@@ -601,38 +601,20 @@ function createGameMatcher(
       // local station when the game is on ABC, CBS, FOX or NBC.
       const label = agentLabel(p.channel.name);
       const agentNet = label?.network ? networkKey(label.network) : "";
-      // A local station the Sports agent hasn't labelled, known by its name ("FOX 12 (KPTV)
-      // PORTLAND"): without this the game's own network on the viewer's FOX went behind a PPV
-      // feed that only named the game.
-      const stationLabel = label?.kind === "local" || label?.kind === "team";
-      const affiliate = !regionalGame
-        ? null
-        : label
-          ? stationLabel
-            ? agentNet
-            : null
-          : affiliateNetwork(p.channel.name);
-      const affiliateNet = affiliate && gameNets.has(affiliate) ? affiliate : null;
-      const affiliateFit = !affiliateNet
-        ? null
-        : !agentArea().city.trim() && !agentArea().state.trim()
-          ? -1
-          : label
-            ? channelAreaFit(p.channel.name) > 0
-              ? 1
-              : 0
-            : affiliateAreaFit(p.channel.name);
-      const yours = (affiliateFit ?? 0) > 0;
-      const netOf = (key: string) => listings.find((l) => networkKey(l.norm) === key) ?? null;
+      const yours =
+        regionalGame &&
+        (label?.kind === "local" || label?.kind === "team") &&
+        gameNets.has(agentNet) &&
+        channelAreaFit(p.channel.name) > 0;
       const broadcast =
         broadcastOf(p, listings) ??
-        (label?.kind === "network" && gameNets.has(agentNet) ? netOf(agentNet) : null) ??
-        (affiliateNet ? netOf(affiliateNet) : null);
+        (label?.kind === "network" && gameNets.has(agentNet)
+          ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null)
+          : null) ??
+        (yours ? (listings.find((l) => networkKey(l.norm) === agentNet) ?? null) : null);
       if (broadcast) reasons.push({ kind: "broadcast", label: broadcast.norm });
       if (yours) reasons.push({ kind: "region", label: "Your area" });
-      // With no area set, any copy of the network counts as the viewer's: it isn't known to be
-      // another region's.
-      const elsewhere = regionalGame && !!broadcast && !yours && affiliateFit !== -1;
+      const elsewhere = regionalGame && !!broadcast && !yours;
       // The game's own network always counts in full, however the provider spells it.
       score += broadcast ? Math.max(listingScore, W_LISTING_EXACT) : listingScore;
 
