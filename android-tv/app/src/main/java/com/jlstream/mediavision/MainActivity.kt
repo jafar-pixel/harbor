@@ -13,7 +13,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
-import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -56,9 +55,6 @@ class MainActivity : AppCompatActivity() {
     /** Whether the WebView is on an app page; the bridge reads it off the main thread. */
     @Volatile private var onAppPage = false
 
-    /** The last key press came from a keyboard with letters (see [isLetterKeyboard]). */
-    @Volatile private var lastKeyFromKeyboard = false
-
     /** The remote's mic button: Android's speech prompt, whose words go into the app's search. */
     private val voiceSearch = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
@@ -78,8 +74,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun deliverVoiceText(text: String) {
         if (!isAppUrl(web.url)) return
-        // The spoken words are the typing, so no on-screen keyboard comes up over the results.
-        lastKeyFromKeyboard = true
         web.requestFocus()
         web.evaluateJavascript(
             "window.dispatchEvent(new CustomEvent('harbor:voice-search',{detail:{text:${JSONObject.quote(text)}}}))",
@@ -280,15 +274,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            lastKeyFromKeyboard = isLetterKeyboard(event)
-            // Typing on a real keyboard: the on-screen one goes away. While it is up Android hands
-            // it the keyboard's letters first, so they landed in it instead of the page's box.
-            if (lastKeyFromKeyboard) {
-                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
-                    .hideSoftInputFromWindow(web.windowToken, 0)
-            }
-        }
         val voice = event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
         if (voice && onAppPage && fullscreenView == null) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !startVoiceSearch()) {
@@ -327,6 +312,18 @@ class MainActivity : AppCompatActivity() {
                 "Voice search needs the microphone. Allow it in Settings > Apps > JL Media Vision > Permissions.",
                 android.widget.Toast.LENGTH_LONG,
             ).show()
+            // Declined before, Android stops asking and refuses at once: every mic press failed
+            // silently. Open the app's own permission page so the viewer can turn it on there.
+            if (!shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+                try {
+                    startActivity(
+                        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                            .setData(Uri.fromParts("package", packageName, null)),
+                    )
+                } catch (e: RuntimeException) {
+                    Log.w("JLVoice", "couldn't open the app's settings", e)
+                }
+            }
         }
     }
 
@@ -470,6 +467,10 @@ class MainActivity : AppCompatActivity() {
             "if(r&&getComputedStyle(r).visibility==='hidden')return false;" +
             "if(!r)r=document.body;if(!r)return false;" +
             "var a=document.activeElement;" +
+            // OK on a text box opens Android's keyboard on it (see below).
+            "if('$key'==='Enter'&&a&&(a.matches('textarea')||a.isContentEditable||(a.matches('input')&&" +
+            "!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type))))" +
+            "return 'field';" +
             // Only a field being typed in keeps the arrows; a focused field the remote is moving
             // through (not editing) lets them move focus on, so the remote never gets stuck.
             "if(a&&(a.matches('textarea,select')||a.isContentEditable||" +
@@ -480,16 +481,14 @@ class MainActivity : AppCompatActivity() {
             "if(e.type==='keydown'&&e.key==='Enter'&&!e.defaultPrevented&&a&&" +
             "a.matches('button,a[href],[role=button],input[type=button],input[type=submit]'))a.click();" +
             "return true;})()"
-        val fromRemote = !isLetterKeyboard(event)
+        // The remote's OK, not a keyboard's Enter, which types into the box as usual.
+        val okButton = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_BUTTON_A
         web.evaluateJavascript(script) { result ->
             if (isFinishing || isDestroyed || result == "true") return@evaluateJavascript
-            // OK on a search box being typed in. While Android's keyboard is up it takes the
-            // remote's OK itself, so reaching here means it closed (after a search, or Back): OK
-            // brings it back. Sent on as Enter it searched again and the keyboard never returned,
-            // so search worked once and then not again.
-            if (result == "\"typing\"" && key == "Enter" && fromRemote) {
+            // OK on a text box: Android's own keyboard, every time, the way any TV app opens it.
+            // Its letters and its Search key reach the box directly.
+            if (result == "\"field\"" && okButton) {
                 if (type == "keydown") {
-                    lastKeyFromKeyboard = false
                     val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
                     web.requestFocus()
                     imm.restartInput(web)
@@ -663,18 +662,6 @@ class MainActivity : AppCompatActivity() {
         site?.let { startActivity(Intent(this, BrowserActivity::class.java).setData(Uri.parse(it))) }
     }
 
-    /**
-     * Whether a key press came from a keyboard with letters rather than a remote or controller.
-     * Android's own "a keyboard is attached" flag can't decide this: a phone remote app, some
-     * controllers and a paired keyboard left on a shelf all set it, and the remote then had no
-     * on-screen keyboard to type with. What matters is what the viewer is pressing right now.
-     */
-    private fun isLetterKeyboard(event: KeyEvent): Boolean {
-        val device = event.device ?: return false
-        // Not filtered by source: a keyboard with arrow keys reports itself as a D-pad as well.
-        return !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
-    }
-
     private fun tryStart(intent: Intent): Boolean = try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
@@ -685,27 +672,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * `window.JLKeyboard`: the page asks for the on-screen keyboard when the viewer starts typing
-     * in a field (OK on a search box) and closes it when they leave the field. Android only opens
-     * it, and only sends a keyboard's keys to the field, when the app asks; a field the page
-     * focuses by itself gets neither.
+     * `window.JLKeyboard`: voice search only. The on-screen keyboard is Android's own, opened by
+     * OK on a text box (see [forwardNavigationKey]); the page no longer opens or closes it.
      */
     private inner class KeyboardBridge {
-        @JavascriptInterface
-        fun show() {
-            if (!onAppPage) return
-            runOnUiThread {
-                if (!isAppUrl(web.url)) return@runOnUiThread
-                web.requestFocus()
-                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.restartInput(web)
-                // Opened from a keyboard with letters: type on it, no on-screen keyboard over the page.
-                // From the remote: an explicit request (flags 0), which Android honours even while it
-                // believes a keyboard is attached, where an implicit one is dropped.
-                if (!lastKeyFromKeyboard) imm.showSoftInput(web, 0)
-            }
-        }
-
         /** Whether Android has a speech prompt to open (the Google app provides it on the Shield). */
         @JavascriptInterface
         fun canVoice(): Boolean =
@@ -719,14 +689,6 @@ class MainActivity : AppCompatActivity() {
         fun voice() {
             if (!onAppPage) return
             runOnUiThread { if (isAppUrl(web.url)) startVoiceSearch() }
-        }
-
-        @JavascriptInterface
-        fun hide() {
-            runOnUiThread {
-                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                imm.hideSoftInputFromWindow(web.windowToken, 0)
-            }
         }
     }
 

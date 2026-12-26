@@ -1,24 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { healthKey, healthOf } from "../src/lib/iptv/channel-health.ts";
+import {
+  channelHealth,
+  healthKey,
+  healthOf,
+  recordChannelChoppy,
+  recordChannelResult,
+} from "../src/lib/iptv/channel-health.ts";
 import type { IptvChannel } from "../src/lib/iptv/types.ts";
 import { nextFeed } from "../src/views/player/hooks/use-live-failover.ts";
 
-const day = 24 * 60 * 60_000;
-
-test("a channel that failed and hasn't worked since is failing, for three days", () => {
-  const now = 10 * day;
-  assert.equal(healthOf(undefined, now), "unknown");
-  assert.equal(healthOf({ ok: 0, fail: 1, lastOkAt: 0, lastFailAt: now - 1000 }, now), "failing");
-  assert.equal(
-    healthOf({ ok: 3, fail: 1, lastOkAt: now - 500, lastFailAt: now - 1000 }, now),
-    "working",
-  );
-  // An old failure no longer counts.
-  assert.equal(
-    healthOf({ ok: 0, fail: 4, lastOkAt: 0, lastFailAt: now - 4 * day }, now),
-    "unknown",
-  );
+test("channel memory is off: every channel reads as unknown", () => {
+  recordChannelResult("http://x/a", false);
+  recordChannelChoppy("http://x/a");
+  assert.equal(channelHealth("http://x/a"), "unknown");
+  assert.equal(healthOf({ ok: 0, fail: 1, lastOkAt: 0, lastFailAt: Date.now() }), "unknown");
 });
 
 test("a fresh token on the same stream is the same channel", () => {

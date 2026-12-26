@@ -72,6 +72,7 @@ import { CustomCodeMount } from "@/components/custom-code-mount";
 import { MemoryHud } from "@/components/memory-hud";
 import { OfflineBanner } from "@/chrome/offline-banner";
 import { ScoreTickerHost } from "@/views/live/live-home/jl-sports/score-ticker-host";
+import { ChannelChooserHost } from "@/views/sports/channel-chooser-host";
 
 const MobileShell = lazy(() =>
   import("@/views/mobile/mobile-shell").then((m) => ({ default: m.MobileShell })),
@@ -2387,6 +2388,7 @@ function Shell({ onReady, compact = false }: { onReady?: () => void; compact?: b
         <SportsReminderLoop />
         <MemoryHud />
         <TabHotkeys />
+        <ChannelChooserHost />
         {!player && <OfflineBanner />}
         {!compact && settings.sportsTickerBar && (
           <ScoreTickerHost
