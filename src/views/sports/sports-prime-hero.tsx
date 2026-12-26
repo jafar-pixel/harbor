@@ -1,3 +1,4 @@
+import { chooseChannel } from "@/lib/sports/channel-chooser";
 import type { ReactNode } from "react";
 import { Info, Radio } from "lucide-react";
 import { Play } from "@/components/icons/play-filled";
@@ -58,7 +59,19 @@ export function SportsPrimeHero({
         item && (
           <>
             {channel && (
-              <button type="button" className="prime-watch" onClick={() => onWatch(channel)}>
+              <button
+                type="button"
+                className="prime-watch"
+                onClick={() =>
+                  item.kind === "game"
+                    ? chooseChannel({
+                        title: heroTitle(item),
+                        channels: item.channels,
+                        play: onWatch,
+                      })
+                    : onWatch(channel)
+                }
+              >
                 <Play size={18} />
                 {game?.state === "pre" ? t("Watch channel") : t("Watch")}
               </button>

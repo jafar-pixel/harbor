@@ -13,7 +13,6 @@ import {
   type GuideGame,
   type GuideGamesFilter,
 } from "@/lib/jl/sports/guide-games";
-import { watchGameOn } from "@/lib/jl/sports/now-watching";
 import { visibleScore } from "@/lib/jl/sports/presentation";
 import { SPORT_CHOICES } from "@/lib/jl/sports/sport-priorities";
 import { tickerTeamName } from "@/lib/jl/sports/ticker";
@@ -161,7 +160,7 @@ export function GuideGamesView({
               key={`${row.game.league}:${row.game.id}`}
               row={row}
               nowMs={nowMs}
-              onPlay={() => watchGameOn(row.channels[0].channel, row.game, onPlay)}
+              onPlay={() => setChoosing(row)}
               onMore={() => setChoosing(row)}
             />
           ))}

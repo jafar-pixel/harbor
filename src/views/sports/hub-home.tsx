@@ -1,3 +1,4 @@
+import { chooseChannel } from "@/lib/sports/channel-chooser";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, Radio, SlidersHorizontal } from "lucide-react";
 import { Row } from "@/components/row";
@@ -170,8 +171,9 @@ export function SportsHubHome({
   }, [active, firstKey, entries[0]?.key]);
 
   const watchGame = (g: SportsGame) => {
-    const ch = channelsFor(g)[0]?.channel;
-    if (ch && g.state !== "post") onWatch(ch);
+    const channels = channelsFor(g).map((c) => c.channel);
+    if (channels.length > 0 && g.state !== "post")
+      chooseChannel({ title: hotEventTitle(g), channels, play: onWatch });
     else onOpen(g);
   };
   const onCard = (item: HubHeroItem) => {

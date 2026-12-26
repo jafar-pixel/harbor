@@ -215,9 +215,10 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
     return () => controller.abort();
   }, [game, active, attachedIds, broadcastNames]);
 
+  // Only the viewer's own pick, or a channel they attached to this game, ever plays: with
+  // neither, Play opens the list of channels to choose from.
   const selected =
-    matches.find((m) => m.channel.id === selectedId) ??
-    matches.find((m) => m.tier === "exact" || m.attached);
+    matches.find((m) => m.channel.id === selectedId) ?? matches.find((m) => m.attached);
   const play = (preview = false) => {
     if (stream) playStream(stream, fixtureLabel, preview);
     else if (selected) {
@@ -236,9 +237,9 @@ function ActiveWatchSources({ game, index, broadcastNames, autoPlay }: WatchSour
     } else if (sources.length) setPicking(true);
     else setView("live");
   };
-  // Live and a sure channel found: start it once, as if Play had been pressed.
-  // Once per game per session, so coming back to the page after watching doesn't restart it.
-  const sure = !!stream || (!!selected && (selected.tier === "exact" || selected.attached));
+  // Live and the viewer's own stream or channel attached to the game: start it once, as if Play
+  // had been pressed. Once per game per session, so coming back after watching doesn't restart it.
+  const sure = !!stream || !!selected?.attached;
   useEffect(() => {
     if (!autoPlay || game.state !== "in" || !sure || autoStartedGames.has(game.id)) return;
     autoStartedGames.add(game.id);

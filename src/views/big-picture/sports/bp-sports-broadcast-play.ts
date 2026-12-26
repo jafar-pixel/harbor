@@ -4,7 +4,8 @@ import { recordChannelPlay } from "@/lib/iptv/channel-stats";
 import { headersFromChannel } from "@/lib/iptv/channel-headers";
 import type { IptvChannel } from "@/lib/iptv/types";
 import type { SportsGame } from "@/lib/sports/espn-types";
-import { bestChannelForGame, type SportsChannelIndex } from "@/lib/sports/iptv-match";
+import { chooseChannel } from "@/lib/sports/channel-chooser";
+import { matchChannelsForGame, type SportsChannelIndex } from "@/lib/sports/iptv-match";
 import { hostOf } from "@/lib/sports/stream-resolver";
 import { useView } from "@/lib/view";
 import { useAttachments, type AttachedStream } from "@/views/sports/source-store";
@@ -88,11 +89,12 @@ export function useBpWatchGame(index: SportsChannelIndex): (game: SportsGame) =>
         playStream(stream, label);
         return true;
       }
-      const best = bestChannelForGame(game, index, {
+      // The viewer picks which of the channels to watch; nothing plays on a guess.
+      const channels = matchChannelsForGame(game, index, {
         attachedIds: attachments.channels[game.league] ?? [],
-      });
-      if (!best || best.tier !== "exact") return false;
-      playChannel(best.channel, label);
+      }).map((m) => m.channel);
+      if (channels.length === 0) return false;
+      chooseChannel({ title: label, channels, play: (channel) => playChannel(channel, label) });
       return true;
     },
     [attachments, index, playChannel, playStream],

@@ -1,3 +1,4 @@
+import { chooseChannel } from "@/lib/sports/channel-chooser";
 import { useCallback, useEffect, useMemo } from "react";
 import { channelsForGame } from "@/lib/jl/sports/channels";
 import { effectiveTeams, useJlFavoritePlayers } from "@/lib/jl/sports/favorites";
@@ -54,13 +55,16 @@ export function ScoreTickerHost({
   // Live TV channels play as "iptv:<channel id>".
   const playingChannelId = channelIdOf(playing?.meta.id);
   const { play } = live;
-  // A game on one of your channels plays its best channel (channelsForGame puts the best picture
-  // first) as the Sports Hub's Watch does; any other opens its match centre.
+  // A game on your channels opens the list of them to pick from; any other opens its match centre.
   const select = useCallback(
     (item: ScoreTickerItem) => {
-      const first = item.channels[0]?.channel;
-      if (!first) openMatchDetail(item.game);
-      else if (first.id !== playingChannelId) watchGameOn(first, item.game, play);
+      if (item.channels.length === 0) openMatchDetail(item.game);
+      else if (!item.channels.some((c) => c.channel.id === playingChannelId))
+        chooseChannel({
+          title: `${item.game.away.name} v ${item.game.home.name}`,
+          channels: item.channels.map((c) => c.channel),
+          play: (channel) => watchGameOn(channel, item.game, play),
+        });
     },
     [openMatchDetail, play, playingChannelId],
   );
