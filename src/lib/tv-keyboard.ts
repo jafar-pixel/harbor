@@ -1,16 +1,20 @@
-/** The TV app's on-screen keyboard (android-tv MainActivity `JLKeyboard`); absent elsewhere. */
-type TvKeyboard = { show(): void; hide(): void; canVoice?(): boolean; voice?(): void };
+/**
+ * The TV app's `JLKeyboard` (android-tv MainActivity); absent elsewhere. The app now opens
+ * Android's keyboard itself on OK in a text box, so current builds only offer voice; show and
+ * hide remain for older installs.
+ */
+type TvKeyboard = { show?(): void; hide?(): void; canVoice?(): boolean; voice?(): void };
 
 function tvKeyboard(): TvKeyboard | null {
   if (typeof window === "undefined") return null;
   const k = (window as unknown as { JLKeyboard?: TvKeyboard }).JLKeyboard;
-  return k && typeof k.show === "function" ? k : null;
+  return k && typeof k === "object" ? k : null;
 }
 
 /** Opens the TV's keyboard for the field being typed in; a no-op off the TV app. */
 export function showTvKeyboard(): void {
   try {
-    tvKeyboard()?.show();
+    tvKeyboard()?.show?.();
   } catch {
     /* An app build without the keyboard bridge: typing still works with a hardware keyboard. */
   }
@@ -18,7 +22,7 @@ export function showTvKeyboard(): void {
 
 export function hideTvKeyboard(): void {
   try {
-    tvKeyboard()?.hide();
+    tvKeyboard()?.hide?.();
   } catch {
     /* As above. */
   }
