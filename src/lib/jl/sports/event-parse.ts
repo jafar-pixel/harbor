@@ -27,21 +27,26 @@ export type ParsedEvent = {
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const month = (m: string) => MONTHS.indexOf(m.slice(0, 3).toLowerCase());
 
+let nyFormat: Intl.DateTimeFormat | null = null;
+/** By UTC hour: the offset is the same all hour, and every event channel asks for it. */
+const nyOffsetByHour = new Map<number, number>();
+
 /** Minutes America/New_York is behind UTC at an instant (240 in summer, 300 in winter). */
 function nyOffsetMinutes(at: Date): number {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      hourCycle: "h23",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-    })
-      .formatToParts(at)
-      .map((p) => [p.type, p.value]),
-  );
+  const hour = Math.floor(at.getTime() / 3_600_000);
+  const known = nyOffsetByHour.get(hour);
+  if (known !== undefined) return known;
+  // Building the formatter is the costly part (it was a fifth of a Sports Hub load on the TV).
+  nyFormat ??= new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+  });
+  const parts = Object.fromEntries(nyFormat.formatToParts(at).map((p) => [p.type, p.value]));
   const asUtc = Date.UTC(
     Number(parts.year),
     Number(parts.month) - 1,
@@ -49,11 +54,21 @@ function nyOffsetMinutes(at: Date): number {
     Number(parts.hour),
     Number(parts.minute),
   );
-  return Math.round((at.getTime() - asUtc) / 60000);
+  // Whole minutes since the hour began cancel out of the difference, so the hour's answer holds.
+  const offset = Math.round((at.getTime() - asUtc) / 60000);
+  if (nyOffsetByHour.size > 5000) nyOffsetByHour.clear();
+  nyOffsetByHour.set(hour, offset);
+  return offset;
 }
 
 /** An Eastern wall-clock time as an instant. */
-export function easternTime(year: number, monthIndex: number, day: number, hour: number, minute: number): Date {
+export function easternTime(
+  year: number,
+  monthIndex: number,
+  day: number,
+  hour: number,
+  minute: number,
+): Date {
   const guess = new Date(Date.UTC(year, monthIndex, day, hour, minute) + 240 * 60000);
   return new Date(Date.UTC(year, monthIndex, day, hour, minute) + nyOffsetMinutes(guess) * 60000);
 }
@@ -71,12 +86,20 @@ function yearFor(monthIndex: number, now: Date): number {
 
 /** Pulls the kick-off out of the name; returns the start and the name without it. */
 export function takeTime(name: string, now: Date): { start: Date; rest: string } | null {
-  let m = /\s*@\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{1,2}):(\d{2})\s*(AM|PM)\s*ET\s*$/i.exec(name);
+  let m = /\s*@\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{1,2}):(\d{2})\s*(AM|PM)\s*ET\s*$/i.exec(
+    name,
+  );
   if (m) {
     const mi = month(m[2]);
     if (mi < 0) return null;
     return {
-      start: easternTime(yearFor(mi, now), mi, Number(m[1]), to24(Number(m[3]), m[5]), Number(m[4])),
+      start: easternTime(
+        yearFor(mi, now),
+        mi,
+        Number(m[1]),
+        to24(Number(m[3]), m[5]),
+        Number(m[4]),
+      ),
       rest: name.slice(0, m.index),
     };
   }
@@ -88,7 +111,13 @@ export function takeTime(name: string, now: Date): { start: Date; rest: string }
     const mi = month(m[1]);
     if (mi < 0) return null;
     return {
-      start: easternTime(yearFor(mi, now), mi, Number(m[2]), to24(Number(m[3]), m[5]), Number(m[4])),
+      start: easternTime(
+        yearFor(mi, now),
+        mi,
+        Number(m[2]),
+        to24(Number(m[3]), m[5]),
+        Number(m[4]),
+      ),
       rest: name.slice(0, m.index),
     };
   }
@@ -118,7 +147,11 @@ const OTHER_SPORT =
  * Parses an event channel name. `category` is the provider's group (e.g. "USA NCAAF",
  * "ESPN Events 200 VIP channels", "USA BIG10+", "USA NFL - Sunday Ticket"): it decides the sport.
  */
-export function parseEventChannel(name: string, category: string, now = new Date()): ParsedEvent | null {
+export function parseEventChannel(
+  name: string,
+  category: string,
+  now = new Date(),
+): ParsedEvent | null {
   // Multi-game "multiview" feeds ("KSU vs. CIN • APP vs. NCSU") aren't one game.
   if (name.includes("•")) return null;
   const t = takeTime(name.trim(), now);
@@ -129,7 +162,8 @@ export function parseEventChannel(name: string, category: string, now = new Date
   const cfbCategory = /NCAAF|BIG ?10\+|SEC\+|ACC ?EXTRA/i.test(category);
   const nflCategory = /\bNFL\b/i.test(category);
   // A league/show label before the teams: "NCAA Football: ", "FOX College Football - Big Ten: ".
-  const label = /^(.*?(?:Football|NFL|NCAAF)[^:]*):\s*/i.exec(body) ?? /^(.*?Football)\s*-\s*/i.exec(body);
+  const label =
+    /^(.*?(?:Football|NFL|NCAAF)[^:]*):\s*/i.exec(body) ?? /^(.*?Football)\s*-\s*/i.exec(body);
   let labelText = "";
   if (label) {
     labelText = label[1];
@@ -151,7 +185,8 @@ export function parseEventChannel(name: string, category: string, now = new Date
   }
   if (!sport) return null;
   // In a football-only category, an unlabelled other-sport event ("Soccer (M) ...") is not a game here.
-  if (OTHER_SPORT.test(body) || /press conference|postgame|pregame|highlights|replay/i.test(body)) return null;
+  if (OTHER_SPORT.test(body) || /press conference|postgame|pregame|highlights|replay/i.test(body))
+    return null;
 
   let network: string | null = null;
   let alternate = false;
@@ -170,7 +205,14 @@ export function parseEventChannel(name: string, category: string, now = new Date
   const a = team(split[1]);
   const b = team(split[3]);
   if (!a || !b) return null;
-  return { sport, teams: [a, b], atHome: /^(at|@)$/i.test(split[2]), start: t.start, network, alternate };
+  return {
+    sport,
+    teams: [a, b],
+    atHome: /^(at|@)$/i.test(split[2]),
+    start: t.start,
+    network,
+    alternate,
+  };
 }
 
 /** Loose team key for matching across sources ("Ohio St." = "Ohio State", "Hawai'i" = "Hawaii"). */

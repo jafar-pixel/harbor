@@ -22,8 +22,17 @@ const words = (value: string) =>
     .filter(
       (word) => !["jr", "sr", "ii", "iii", "vs", "v", "fc", "cf", "sc", "the"].includes(word),
     );
-const hasPhrase = (haystack: string, needle: string) =>
-  needle.length >= 3 && ` ${haystack} `.includes(` ${needle} `);
+const paddedNames = new Map<string, string>();
+/** normalize() with a space each side, so " name " matches a whole word or phrase. */
+const padded = (value: string) => {
+  let out = paddedNames.get(value);
+  if (out === undefined) {
+    if (paddedNames.size >= 200_000) paddedNames.clear();
+    out = ` ${normalize(value)} `;
+    paddedNames.set(value, out);
+  }
+  return out;
+};
 const common = new Set(["united", "city", "club", "sporting", "athletic", "state", "university"]);
 
 type NameParts = {
@@ -95,19 +104,24 @@ export function createEventChannelMatcher(game: SportsGame) {
     eventDay.getUTCMonth(),
     eventDay.getUTCDate(),
   );
+  // The game's names, padded once here; each channel's name is padded once (padded()). This runs
+  // for every game against every channel name, so building those strings per check added up.
+  const pad = (phrase: string) => (phrase.length >= 3 ? ` ${phrase} ` : null);
+  const sideNeedles = sides.map((tokens, index) => {
+    const last = tokens.at(-1);
+    return [
+      pad(tokens.join(" ")),
+      last && !common.has(last) && last !== sides[1 - index].at(-1) ? pad(last) : null,
+      ...aliases[index].map(pad),
+    ].filter((n): n is string => n !== null);
+  });
+  const pairNeedles =
+    titlePair.length === 2 ? titlePair.map((token) => (token ? pad(token) : null)) : [];
   const sidesIn = (text: string) => {
-    const channel = normalize(text);
-    const sideHits = sides.map(
-      (tokens, index) =>
-        hasPhrase(channel, tokens.join(" ")) ||
-        (tokens.length > 0 &&
-          !common.has(tokens.at(-1)!) &&
-          tokens.at(-1) !== sides[1 - index].at(-1) &&
-          hasPhrase(channel, tokens.at(-1)!)) ||
-        aliases[index].some((alias) => hasPhrase(channel, alias)),
-    );
+    const channel = padded(text);
+    const sideHits = sideNeedles.map((needles) => needles.some((n) => channel.includes(n)));
     const pairHit =
-      titlePair.length === 2 && titlePair.every((token) => token && hasPhrase(channel, token));
+      pairNeedles.length === 2 && pairNeedles.every((n) => n !== null && channel.includes(n));
     return { both: pairHit || sideHits.every(Boolean), any: sideHits.some(Boolean) };
   };
   return (channelName: string) => {

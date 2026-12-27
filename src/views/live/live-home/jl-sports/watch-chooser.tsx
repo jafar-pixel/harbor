@@ -6,6 +6,7 @@ import { streamProvider } from "@/lib/jl/sports/college-games";
 import { useWatchStream } from "@/views/sports-pages/college-ui";
 import { watchGameOn } from "@/lib/jl/sports/now-watching";
 import type { SportsGame } from "@/lib/sports/espn";
+import { isOtherLanguageFeed } from "@/lib/sports/iptv-match";
 import { JlDialog } from "./jl-dialog";
 import type { JlHubGame } from "./use-jl-sports";
 
@@ -30,7 +31,13 @@ export function WatchChooser({
   onClose: () => void;
 }) {
   const t = useT();
-  const { game, channels } = item;
+  const { game } = item;
+  // English feeds first; Spanish and other-language feeds last, labelled.
+  const otherLanguage = (c: (typeof item.channels)[number]) =>
+    c.alternate || isOtherLanguageFeed(c.channel.name);
+  const channels = [...item.channels].sort(
+    (a, b) => Number(otherLanguage(a)) - Number(otherLanguage(b)),
+  );
   const title = `${game.away.location || game.away.name} ${t("at")} ${game.home.location || game.home.name}`;
   const watchStream = useWatchStream();
   const stream = game.stream ?? null;
@@ -79,7 +86,7 @@ export function WatchChooser({
                 </span>
                 <span className="text-[11.5px] text-ink-subtle">
                   {t(SOURCE_LABEL[c.via])}
-                  {c.alternate ? ` · ${t("Alternate language")}` : ""}
+                  {otherLanguage(c) ? ` · ${t("Spanish or other language")}` : ""}
                 </span>
               </span>
               <Play

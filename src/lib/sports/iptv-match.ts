@@ -174,6 +174,23 @@ function pageLanguage(): string {
   return (globalThis.document?.documentElement.lang || "en").toLowerCase();
 }
 
+/** An "(ESP)", "(ALT)" or "(French)" tag on an event feed: the game in another language. */
+const ALT_LANGUAGE_TAG_RE = /\((?:esp|espa[nñ]ol|spanish|alt|alternate|fr|french)\)/i;
+
+/**
+ * A feed in another language than the app's: Spanish networks and countries, and event feeds
+ * tagged as the alternate-language call. The channel list for a game puts these last, labelled.
+ */
+export function isOtherLanguageFeed(name: string, language = pageLanguage()): boolean {
+  if (language.startsWith("es")) return false;
+  const region = stripPrefix(name).region;
+  return (
+    SPANISH_RE.test(name) ||
+    ALT_LANGUAGE_TAG_RE.test(name) ||
+    (!!region && SPANISH_REGIONS.has(region))
+  );
+}
+
 /** See ChannelMatch.steady. */
 export function channelSteadiness(
   name: string,

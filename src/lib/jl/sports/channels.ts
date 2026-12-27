@@ -170,6 +170,19 @@ const HIGH_FRAME_RATE = /\b(50|60) ?FPS\b|\bHFR\b|\b(1080|720)P?(50|60)\b/;
  * backup feeds drop below their main feed.
  */
 export function channelQuality(name: string): number {
+  const known = qualityByName.get(name);
+  if (known !== undefined) return known;
+  const q = readChannelQuality(name);
+  if (qualityByName.size >= 200_000) qualityByName.clear();
+  qualityByName.set(name, q);
+  return q;
+}
+
+/** Sorting asks for the same names over and over, so each name is read once. */
+const qualityByName = new Map<string, number>();
+const priorityByName = new Map<string, number>();
+
+function readChannelQuality(name: string): number {
   // NFKC turns styled tags ("ᴴᴰ", "⁸ᴷ") into plain letters before matching.
   const n = name.normalize("NFKC").toUpperCase();
   let q = RES_4K.test(n)
@@ -196,6 +209,15 @@ export function qualityLabel(name: string): string | null {
 
 /** Preferred broadcasters among sources already matched to this game. */
 export function sportsBroadcasterPriority(name: string): number {
+  const known = priorityByName.get(name);
+  if (known !== undefined) return known;
+  const p = readBroadcasterPriority(name);
+  if (priorityByName.size >= 200_000) priorityByName.clear();
+  priorityByName.set(name, p);
+  return p;
+}
+
+function readBroadcasterPriority(name: string): number {
   const n = name.toUpperCase().replace(/^(?:US|USA)\s*[:|]\s*/, "");
   if (/\bESPN(?:\s*[2U])?\b/.test(n)) return 0;
   if (/\bABC\b/.test(n)) return 1;
