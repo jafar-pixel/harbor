@@ -17,6 +17,14 @@ test("the remote's OK on a text box opens Android's keyboard, every time", () =>
   assert.doesNotMatch(main, /isLetterKeyboard|lastKeyFromKeyboard|fun show\(\)/);
 });
 
+test("the remote's OK starts typing in the page before Android's keyboard opens", () => {
+  // Without it the page kept the box in navigation mode and turned the keyboard's letters away.
+  assert.match(
+    main,
+    /if\(\$okButton&&'\$type'==='keydown'&&!a\.hasAttribute\('data-search-editing'\)\)" \+\s*"a\.dispatchEvent\(new KeyboardEvent\('keydown',\{key:'Enter'/,
+  );
+});
+
 test("a speech prompt that returns no words says so", () => {
   assert.match(main, /Voice search didn't get any words/);
   assert.match(

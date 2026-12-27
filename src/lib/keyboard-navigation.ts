@@ -1398,6 +1398,8 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
         isTvApp() &&
         active &&
         isSearchBox(active) &&
+        // Only once typing: the OK that starts typing in a box with text in it stays there.
+        active.hasAttribute("data-search-editing") &&
         (active as HTMLInputElement).value.trim()
       ) {
         const box = active;
