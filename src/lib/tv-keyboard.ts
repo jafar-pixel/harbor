@@ -11,6 +11,11 @@ function tvKeyboard(): TvKeyboard | null {
   return k && typeof k === "object" ? k : null;
 }
 
+/** Whether this page runs inside the Shield TV app. */
+export function isTvApp(): boolean {
+  return tvKeyboard() !== null;
+}
+
 /** Opens the TV's keyboard for the field being typed in; a no-op off the TV app. */
 export function showTvKeyboard(): void {
   try {

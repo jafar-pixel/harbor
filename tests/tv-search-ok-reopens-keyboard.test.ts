@@ -7,12 +7,14 @@ const main = readFileSync(
   "utf8",
 );
 
-test("the remote's OK on a search box being typed in brings the keyboard back", () => {
-  // The page tells the TV app the field is being typed in...
-  assert.match(main, /data-search-editing'\)\)\)\)return 'typing';/);
-  // ...and the remote's OK then reopens the keyboard instead of searching again.
-  assert.match(main, /result == "\\"typing\\"" && key == "Enter" && fromRemote/);
+test("the remote's OK on a text box opens Android's keyboard, every time", () => {
+  // The page reports a text box under focus on OK...
+  assert.match(main, /return 'field';/);
+  // ...and the remote's OK (not a keyboard's Enter) opens Android's keyboard on it.
+  assert.match(main, /result == "\\"field\\"" && okButton/);
   assert.match(main, /imm\.showSoftInput\(web, 0\)\s*\n\s*\}\s*\n\s*return@evaluateJavascript/);
+  // The app no longer hides the keyboard on its own or takes orders from the page to show it.
+  assert.doesNotMatch(main, /isLetterKeyboard|lastKeyFromKeyboard|fun show\(\)/);
 });
 
 test("a speech prompt that returns no words says so", () => {
