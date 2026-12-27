@@ -6,6 +6,7 @@ import { streamProvider } from "@/lib/jl/sports/college-games";
 import { useWatchStream } from "@/views/sports-pages/college-ui";
 import { watchGameOn } from "@/lib/jl/sports/now-watching";
 import type { SportsGame } from "@/lib/sports/espn";
+import { setGameFeeds } from "@/lib/sports/game-feeds";
 import { isOtherLanguageFeed } from "@/lib/sports/iptv-match";
 import { JlDialog } from "./jl-dialog";
 import type { JlHubGame } from "./use-jl-sports";
@@ -66,6 +67,11 @@ export function WatchChooser({
               key={c.channel.id}
               onClick={() => {
                 onClose();
+                // The player's "Other feeds for this game" (Down while watching) switches among these.
+                setGameFeeds(title, [
+                  c.channel,
+                  ...channels.map((x) => x.channel).filter((x) => x.id !== c.channel.id),
+                ]);
                 watchGameOn(c.channel, game, onPlay);
               }}
               className="flex items-center gap-3 rounded-xl border border-edge-soft bg-canvas/40 px-3.5 py-2.5 text-start transition-colors hover:border-edge focus:border-ink-subtle focus:outline-none"

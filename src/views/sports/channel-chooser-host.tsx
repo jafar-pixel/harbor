@@ -2,6 +2,7 @@ import { Play, Tv } from "lucide-react";
 import { useT } from "@/lib/i18n";
 import type { IptvChannel } from "@/lib/iptv/types";
 import { closeChannelChooser, useChannelChoice } from "@/lib/sports/channel-chooser";
+import { setGameFeeds } from "@/lib/sports/game-feeds";
 import { isOtherLanguageFeed } from "@/lib/sports/iptv-match";
 import { JlDialog } from "@/views/live/live-home/jl-sports/jl-dialog";
 
@@ -20,6 +21,8 @@ export function ChannelChooserHost() {
       type="button"
       onClick={() => {
         closeChannelChooser();
+        // The player's "Other feeds for this game" (Down while watching) switches among these.
+        setGameFeeds(choice.title, [c, ...[...main, ...other].filter((x) => x.id !== c.id)]);
         choice.play(c);
       }}
       className="flex items-center gap-3 rounded-xl border border-edge-soft bg-canvas/40 px-3.5 py-2.5 text-start transition-colors hover:border-edge focus:border-ink-subtle focus:outline-none"
