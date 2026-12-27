@@ -5,7 +5,7 @@ import { SFX } from "@/lib/sfx";
 import { isModalOverlayOpen, modalOverlayClose } from "@/lib/modal-overlay";
 import { stableCardNavigationRect } from "@/lib/poster-backdrop-expansion";
 import { navOwnsFocus } from "./keyboard-navigation/geometry";
-import { hideTvKeyboard, showTvKeyboard } from "./tv-keyboard";
+import { hideTvKeyboard, isTvApp, showTvKeyboard } from "./tv-keyboard";
 
 export type Dir = "up" | "down" | "left" | "right";
 
@@ -254,6 +254,13 @@ function isEditable(el: HTMLElement | null) {
  * Fields that use HTPC search-edit mode (Enter arms caret typing).
  * Prefer type/role/inputmode — not translated label text.
  */
+/** A box for searching, not any text field: a sign-in form's Enter must still submit. */
+function isSearchBox(el: HTMLElement): boolean {
+  if (!(el instanceof HTMLInputElement)) return false;
+  if (el.type === "search" || el.closest('[role="search"], [data-search-overlay]')) return true;
+  return /search/i.test(el.getAttribute("aria-label") || el.placeholder || "");
+}
+
 export function isSearchLikeField(el: HTMLElement | null) {
   if (!el) return false;
 
@@ -1380,6 +1387,40 @@ export function useKeyboardNavigation(options: TVNavigationOptions = {}) {
 
       const target = e.target instanceof HTMLElement ? e.target : null;
       const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+      // TV app: the on-screen keyboard's Search key (or Enter) in a search box means "done
+      // typing": go to the results, as Down does. Leaving the box closes Android's keyboard, which
+      // otherwise covered half the screen until the viewer clicked away. A screen that handles
+      // Enter itself (focusing its own results) keeps it.
+      if (
+        e.key === "Enter" &&
+        !e.shiftKey &&
+        isTvApp() &&
+        active &&
+        isSearchBox(active) &&
+        (active as HTMLInputElement).value.trim()
+      ) {
+        const box = active;
+        window.setTimeout(() => {
+          if (document.activeElement !== box) return;
+          if (activeSearchEditEl === box) {
+            activeSearchEditEl = null;
+            box.removeAttribute("data-search-editing");
+          }
+          // The first thing after the box that sits below it: the first result. Buttons beside
+          // the box on its own row (clear, filters) are passed over.
+          const edge = box.getBoundingClientRect().bottom - 2;
+          const root = getActiveModal(box) ?? getTopFocusScope() ?? document;
+          const first = getFocusable(root).find(
+            (el) =>
+              el !== box &&
+              !!(box.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+              el.getBoundingClientRect().top >= edge,
+          );
+          if (first) tvFocus(first);
+          else moveFocus("down", false);
+        }, 0);
+      }
 
       const activeIsSearch = isSearchLikeField(active);
       const isEditingSearch = !!activeSearchEditEl && activeSearchEditEl === active;
