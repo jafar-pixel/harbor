@@ -484,7 +484,14 @@ class MainActivity : AppCompatActivity() {
         // The remote's OK, not a keyboard's Enter, which types into the box as usual.
         val okButton = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_BUTTON_A
         web.evaluateJavascript(script) { result ->
-            if (isFinishing || isDestroyed || result == "true") return@evaluateJavascript
+            if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (result == "true") {
+                // OK on a Search button that opens a box and puts the viewer in it (Live TV,
+                // Sports, the search bar): Android's keyboard comes up, as if OK were pressed on
+                // the box itself. The page has had a moment to show and focus the box.
+                if (okButton && type == "keydown") web.postDelayed({ openKeyboardIfTyping() }, 250)
+                return@evaluateJavascript
+            }
             // OK on a text box: Android's own keyboard, every time, the way any TV app opens it.
             // Its letters and its Search key reach the box directly.
             if (result == "\"field\"" && okButton) {
@@ -499,6 +506,21 @@ class MainActivity : AppCompatActivity() {
             web.dispatchKeyEvent(copy)
         }
         return true
+    }
+
+    /** Opens Android's keyboard when the remote's focus is in a text box on an app page. */
+    private fun openKeyboardIfTyping() {
+        if (isFinishing || isDestroyed || !onAppPage || fullscreenView != null) return
+        val script = "(function(){var a=document.activeElement;return !!a&&(a.matches('textarea')||" +
+            "a.isContentEditable||(a.matches('input')&&" +
+            "!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type)));})()"
+        web.evaluateJavascript(script) { typing ->
+            if (isFinishing || isDestroyed || typing != "true") return@evaluateJavascript
+            val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+            web.requestFocus()
+            imm.restartInput(web)
+            imm.showSoftInput(web, 0)
+        }
     }
 
     /**

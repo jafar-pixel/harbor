@@ -17,6 +17,14 @@ test("the remote's OK on a text box opens Android's keyboard, every time", () =>
   assert.doesNotMatch(main, /isLetterKeyboard|lastKeyFromKeyboard|fun show\(\)/);
 });
 
+test("OK on a Search button that puts the viewer in a search box opens Android's keyboard", () => {
+  assert.match(
+    main,
+    /if \(okButton && type == "keydown"\) web\.postDelayed\(\{ openKeyboardIfTyping\(\) \}, 250\)/,
+  );
+  assert.match(main, /private fun openKeyboardIfTyping\(\)[\s\S]*?imm\.showSoftInput\(web, 0\)/);
+});
+
 test("a speech prompt that returns no words says so", () => {
   assert.match(main, /Voice search didn't get any words/);
   assert.match(
