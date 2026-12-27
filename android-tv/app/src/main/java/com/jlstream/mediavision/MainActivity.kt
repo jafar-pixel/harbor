@@ -460,6 +460,8 @@ class MainActivity : AppCompatActivity() {
         val copy = KeyEvent(event)
         val type = if (event.action == KeyEvent.ACTION_DOWN) "keydown" else "keyup"
         val repeat = event.repeatCount > 0
+        // The remote's OK, not a keyboard's Enter, which types into the box as usual.
+        val okButton = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_BUTTON_A
         // Big Picture's root when it is showing, otherwise the regular app: both move focus with
         // the app's own focus system, which reaches every button, list and row. WebView spatial
         // navigation skipped the side lists and the Sports Hub's watch list.
@@ -467,10 +469,15 @@ class MainActivity : AppCompatActivity() {
             "if(r&&getComputedStyle(r).visibility==='hidden')return false;" +
             "if(!r)r=document.body;if(!r)return false;" +
             "var a=document.activeElement;" +
-            // OK on a text box opens Android's keyboard on it (see below).
+            // OK on a text box opens Android's keyboard on it (see below). The page hears that OK
+            // first when the box isn't being typed in yet: that is what lets it take letters
+            // (focus alone never starts typing), so without it the keyboard came up but its
+            // letters were turned away.
             "if('$key'==='Enter'&&a&&(a.matches('textarea')||a.isContentEditable||(a.matches('input')&&" +
-            "!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type))))" +
-            "return 'field';" +
+            "!/^(button|submit|reset|checkbox|radio|range|color|file|image|hidden)$/i.test(a.type)))){" +
+            "if($okButton&&'$type'==='keydown'&&!a.hasAttribute('data-search-editing'))" +
+            "a.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true}));" +
+            "return 'field';}" +
             // Only a field being typed in keeps the arrows; a focused field the remote is moving
             // through (not editing) lets them move focus on, so the remote never gets stuck.
             "if(a&&(a.matches('textarea,select')||a.isContentEditable||" +
@@ -481,8 +488,6 @@ class MainActivity : AppCompatActivity() {
             "if(e.type==='keydown'&&e.key==='Enter'&&!e.defaultPrevented&&a&&" +
             "a.matches('button,a[href],[role=button],input[type=button],input[type=submit]'))a.click();" +
             "return true;})()"
-        // The remote's OK, not a keyboard's Enter, which types into the box as usual.
-        val okButton = event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_BUTTON_A
         web.evaluateJavascript(script) { result ->
             if (isFinishing || isDestroyed || result == "true") return@evaluateJavascript
             // OK on a text box: Android's own keyboard, every time, the way any TV app opens it.
