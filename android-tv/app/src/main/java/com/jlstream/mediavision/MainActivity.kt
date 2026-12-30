@@ -13,6 +13,7 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -274,6 +275,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // Typing on a real keyboard: the on-screen one goes away. While it is up Android hands
+            // it the keyboard's letters first, so they landed in it instead of the page's box.
+            if (isLetterKeyboard(event)) {
+                (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(web.windowToken, 0)
+            }
+        }
         val voice = event.keyCode == KeyEvent.KEYCODE_SEARCH || event.keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
         if (voice && onAppPage && fullscreenView == null) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !startVoiceSearch()) {
@@ -504,6 +513,18 @@ class MainActivity : AppCompatActivity() {
             web.dispatchKeyEvent(copy)
         }
         return true
+    }
+
+    /**
+     * Whether a key press came from a keyboard with letters rather than a remote or controller.
+     * Android's own "a keyboard is attached" flag can't decide this: a phone remote app, some
+     * controllers and a paired keyboard left on a shelf all set it, and the remote then had no
+     * on-screen keyboard to type with. What matters is what the viewer is pressing right now.
+     */
+    private fun isLetterKeyboard(event: KeyEvent): Boolean {
+        val device = event.device ?: return false
+        // Not filtered by source: a keyboard with arrow keys reports itself as a D-pad as well.
+        return !device.isVirtual && device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
     }
 
     /**

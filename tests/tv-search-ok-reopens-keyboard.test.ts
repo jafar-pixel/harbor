@@ -13,8 +13,18 @@ test("the remote's OK on a text box opens Android's keyboard, every time", () =>
   // ...and the remote's OK (not a keyboard's Enter) opens Android's keyboard on it.
   assert.match(main, /result == "\\"field\\"" && okButton/);
   assert.match(main, /imm\.showSoftInput\(web, 0\)\s*\n\s*\}\s*\n\s*return@evaluateJavascript/);
-  // The app no longer hides the keyboard on its own or takes orders from the page to show it.
-  assert.doesNotMatch(main, /isLetterKeyboard|lastKeyFromKeyboard|fun show\(\)/);
+  // The page never tells the app to show or hide it (the keyboard bridge is gone).
+  assert.doesNotMatch(main, /fun show\(\)|fun hide\(\)/);
+});
+
+test("typing on a real keyboard closes the on-screen one", () => {
+  // While the on-screen keyboard is up Android hands it a real keyboard's letters first, so they
+  // never reached the box.
+  assert.match(
+    main,
+    /if \(isLetterKeyboard\(event\)\) \{\s*\n\s*\(getSystemService\(INPUT_METHOD_SERVICE\) as InputMethodManager\)\s*\n\s*\.hideSoftInputFromWindow/,
+  );
+  assert.match(main, /keyboardType == InputDevice\.KEYBOARD_TYPE_ALPHABETIC/);
 });
 
 test("the remote's OK starts typing in the page before Android's keyboard opens", () => {
