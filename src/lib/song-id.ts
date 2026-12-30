@@ -1,6 +1,7 @@
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { t } from "@/lib/i18n";
 import { identifyClipOnServer } from "@/lib/song-id-server";
+import { captureVideoWav, NoVideoSoundError } from "@/lib/song-id-web-capture";
 
 export type SongResult = {
   title: string;
@@ -73,26 +74,43 @@ function showResult(res: SongResult): void {
   });
 }
 
+type NativePlayerBridge = { identifySong?: () => boolean };
+
 export async function identifyNowPlaying(opts: SongIdOptions): Promise<void> {
   if (busy) return;
+  // The TV app: its own player listens and shows the song itself.
+  const native = (window as { JLNativePlayer?: NativePlayerBridge }).JLNativePlayer;
+  if (!isTauri() && native?.identifySong?.()) return;
   const useAi = opts.provider === "ai";
   const key = ((useAi ? opts.aiKey : opts.auddKey) ?? "").trim();
   busy = true;
   toast({ kind: "info", title: t("Listening…") });
   try {
-    // No key of their own: the JL server's shared key names it.
-    const res = !key
-      ? await invoke<string>("capture_now_playing_wav", { seconds: 7 }).then(identifyClipOnServer)
-      : useAi
-        ? await invoke<SongResult>("recognize_now_playing_ai", {
-            apiKey: key,
-            model: (opts.aiModel ?? "").trim() || null,
-            seconds: 8,
-          })
-        : await invoke<SongResult>("recognize_now_playing", { apiToken: key, seconds: 7 });
+    // Outside the desktop app (the TV app's page player, the website) the page records the
+    // video's sound itself and the JL server names it; the desktop app's recorder isn't there.
+    const res = !isTauri()
+      ? await captureVideoWav(7).then(identifyClipOnServer)
+      : // No key of their own: the JL server's shared key names it.
+        !key
+        ? await invoke<string>("capture_now_playing_wav", { seconds: 7 }).then(identifyClipOnServer)
+        : useAi
+          ? await invoke<SongResult>("recognize_now_playing_ai", {
+              apiKey: key,
+              model: (opts.aiModel ?? "").trim() || null,
+              seconds: 8,
+            })
+          : await invoke<SongResult>("recognize_now_playing", { apiToken: key, seconds: 7 });
     showResult(res);
   } catch (e) {
     console.error("song-id failed", e);
+    if (e instanceof NoVideoSoundError) {
+      toast({
+        kind: "error",
+        title: t("Couldn't hear this video"),
+        body: t("Identify song needs the video's sound. Try it on another stream."),
+      });
+      return;
+    }
     const detail = typeof e === "string" ? e : ((e as Error)?.message ?? String(e));
     toast({
       kind: "error",
